@@ -1,10 +1,8 @@
 package br.pucminas.hospital.model;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.Period;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -85,26 +83,22 @@ public class Paciente extends Pessoa {
         return Period.between(dataNascimento, referencia).getYears();
     }
 
-    /** Historico completo (consultas e internacoes), do atendimento mais antigo para o mais recente. */
+    /** Historico organizado pela classe de dominio, sem duplicar a lista de atendimentos. */
+    public HistoricoMedico getHistoricoMedico() {
+        return new HistoricoMedico(atendimentos);
+    }
+
+    /** Historico completo, do atendimento mais antigo para o mais recente. */
     public List<Atendimento> getAtendimentos() {
-        return atendimentos.stream()
-                .sorted(Comparator.comparing(Atendimento::getDataReferencia,
-                        Comparator.nullsLast(Comparator.<LocalDateTime>naturalOrder())))
-                .toList();
+        return getHistoricoMedico().getAtendimentosOrdenados();
     }
 
     public List<Consulta> getConsultas() {
-        return atendimentos.stream()
-                .filter(Consulta.class::isInstance)
-                .map(Consulta.class::cast)
-                .toList();
+        return getHistoricoMedico().getConsultasRealizadas();
     }
 
     public List<Internacao> getInternacoes() {
-        return atendimentos.stream()
-                .filter(Internacao.class::isInstance)
-                .map(Internacao.class::cast)
-                .toList();
+        return getHistoricoMedico().getInternacoes();
     }
 
     public String getCpf() { return cpf; }

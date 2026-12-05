@@ -3,6 +3,7 @@ package br.pucminas.hospital.model;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
@@ -17,7 +18,7 @@ class ProcedimentoCirurgicoTest {
     private final LocalDateTime horario = LocalDateTime.of(2026, 6, 1, 9, 0);
 
     private ProcedimentoCirurgico novo() {
-        return new ProcedimentoCirurgico(paciente, cirurgiao, "Apendicectomia", horario);
+        return new ProcedimentoCirurgico(paciente, cirurgiao, "Apendicectomia", "Geral", "Sala 1", null, horario);
     }
 
     @Test
@@ -25,12 +26,15 @@ class ProcedimentoCirurgicoTest {
         ProcedimentoCirurgico p = novo();
         assertEquals(StatusProcedimento.AGENDADO, p.getStatus());
         assertEquals(horario, p.getDataReferencia());
+        assertEquals("Geral", p.getTipoCirurgia());
+        assertEquals("Sala 1", p.getSala());
+        assertEquals(List.of(p), cirurgiao.getProcedimentos());
     }
 
     @Test
     void responsavelPrecisaSerCirurgiao() {
         assertThrows(RegraNegocioException.class,
-                () -> new ProcedimentoCirurgico(paciente, clinico, "Apendicectomia", horario));
+                () -> new ProcedimentoCirurgico(paciente, clinico, "Apendicectomia", "Geral", "Sala 1", null, horario));
     }
 
     @Test
@@ -50,6 +54,7 @@ class ProcedimentoCirurgicoTest {
         p.concluir("Sem intercorrencias", horario.plusHours(2));
         assertEquals(StatusProcedimento.CONCLUIDO, p.getStatus());
         assertEquals("Sem intercorrencias", p.getObservacoes());
+        assertEquals("Sem intercorrencias", p.getObservacoesPosOperatorias());
         assertEquals(horario.plusHours(2), p.getDataHoraFim());
     }
 

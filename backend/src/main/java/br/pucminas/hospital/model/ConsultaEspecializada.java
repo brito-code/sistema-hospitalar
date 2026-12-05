@@ -3,6 +3,7 @@ package br.pucminas.hospital.model;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
+import br.pucminas.hospital.exception.ProfissionalIncompativelException;
 import br.pucminas.hospital.exception.RegraNegocioException;
 import br.pucminas.hospital.model.enums.Especialidade;
 import br.pucminas.hospital.model.enums.TipoConsulta;
@@ -33,7 +34,8 @@ public class ConsultaEspecializada extends Consulta {
         }
         ProfissionalSaude profissional = getProfissionalResponsavel();
         if (profissional == null || !profissional.atendeEspecialidade(especialidade)) {
-            throw new RegraNegocioException("Profissional nao atende a especialidade " + especialidade);
+            throw new ProfissionalIncompativelException(
+                    "Profissional nao atende a especialidade " + especialidade);
         }
     }
 

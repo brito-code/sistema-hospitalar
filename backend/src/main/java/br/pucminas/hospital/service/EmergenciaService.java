@@ -26,12 +26,14 @@ public class EmergenciaService {
     private final AtendimentoEmergenciaRepository emergencias;
     private final PacienteRepository pacientes;
     private final ProfissionalSaudeRepository profissionais;
+    private final DisponibilidadeProfissional disponibilidade;
 
     public EmergenciaService(AtendimentoEmergenciaRepository emergencias, PacienteRepository pacientes,
-            ProfissionalSaudeRepository profissionais) {
+            ProfissionalSaudeRepository profissionais, DisponibilidadeProfissional disponibilidade) {
         this.emergencias = emergencias;
         this.pacientes = pacientes;
         this.profissionais = profissionais;
+        this.disponibilidade = disponibilidade;
     }
 
     public EmergenciaResponse registrar(EmergenciaRequest req) {
@@ -43,6 +45,7 @@ public class EmergenciaService {
 
         AtendimentoEmergencia emergencia = new AtendimentoEmergencia(paciente, profissional, req.prioridade(),
                 req.queixaPrincipal(), chegada);
+        disponibilidade.garantirLivre(req.profissionalId(), chegada);
         return EmergenciaResponse.de(emergencias.save(emergencia));
     }
 

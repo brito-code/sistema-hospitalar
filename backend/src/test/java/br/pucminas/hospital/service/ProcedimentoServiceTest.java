@@ -22,7 +22,6 @@ import br.pucminas.hospital.model.Cirurgiao;
 import br.pucminas.hospital.model.Paciente;
 import br.pucminas.hospital.model.ProcedimentoCirurgico;
 import br.pucminas.hospital.model.enums.StatusProcedimento;
-import br.pucminas.hospital.repository.ConsultaRepository;
 import br.pucminas.hospital.repository.PacienteRepository;
 import br.pucminas.hospital.repository.ProcedimentoCirurgicoRepository;
 import br.pucminas.hospital.repository.ProfissionalSaudeRepository;
@@ -31,18 +30,19 @@ import br.pucminas.hospital.repository.ProfissionalSaudeRepository;
 class ProcedimentoServiceTest {
 
     @Mock ProcedimentoCirurgicoRepository procedimentos;
-    @Mock ConsultaRepository consultas;
     @Mock PacienteRepository pacientes;
     @Mock ProfissionalSaudeRepository profissionais;
+    @Mock DisponibilidadeProfissional disponibilidade;
     @InjectMocks ProcedimentoService service;
 
     final LocalDateTime quando = LocalDateTime.of(2026, 6, 1, 9, 0);
+    Cirurgiao cirurgiao;
 
     @BeforeEach
     void preparar() {
         Paciente paciente = new Paciente("Ana");
         ReflectionTestUtils.setField(paciente, "id", 1L);
-        Cirurgiao cirurgiao = new Cirurgiao("Dr. Bisturi", "CRM-MG 20001", "Geral");
+        cirurgiao = new Cirurgiao("Dr. Bisturi", "CRM-MG 20001", "Geral");
         ReflectionTestUtils.setField(cirurgiao, "id", 2L);
         lenient().when(pacientes.findById(1L)).thenReturn(Optional.of(paciente));
         lenient().when(profissionais.findById(2L)).thenReturn(Optional.of(cirurgiao));
@@ -50,26 +50,32 @@ class ProcedimentoServiceTest {
     }
 
     private ProcedimentoRequest pedido() {
-        return new ProcedimentoRequest(1L, 2L, "Apendicectomia", quando);
+        return new ProcedimentoRequest(1L, 2L, "Apendicectomia", "Geral", "Sala 1", "jejum", quando);
     }
 
     @Test
-    void agendaQuandoHorarioLivre() {
+    void agendaQuandoHorarioESalaEstaoLivres() {
         ProcedimentoResponse criado = service.agendar(pedido());
         assertEquals(StatusProcedimento.AGENDADO, criado.status());
+        assertEquals("Geral", criado.tipoCirurgia());
+        assertEquals("Sala 1", criado.sala());
+        assertEquals("jejum", criado.observacoesPreOperatorias());
+        assertEquals(1, cirurgiao.getProcedimentos().size());
+        verify(disponibilidade).garantirLivre(2L, quando);
         verify(procedimentos).save(any(ProcedimentoCirurgico.class));
     }
 
     @Test
-    void bloqueiaOutroProcedimentoNoMesmoHorario() {
-        when(procedimentos.existeConflito(2L, quando)).thenReturn(true);
+    void bloqueiaProfissionalOcupadoNoMesmoHorario() {
+        doThrow(new RegraNegocioException("Profissional ja possui atendimento neste dia e horario"))
+                .when(disponibilidade).garantirLivre(2L, quando);
         assertThrows(RegraNegocioException.class, () -> service.agendar(pedido()));
         verify(procedimentos, never()).save(any());
     }
 
     @Test
-    void bloqueiaConsultaNoMesmoHorario() {
-        when(consultas.existeConflito(2L, quando.toLocalDate(), quando.toLocalTime())).thenReturn(true);
+    void bloqueiaSalaReservadaNoMesmoPeriodo() {
+        when(procedimentos.salaOcupada("Sala 1", quando)).thenReturn(true);
         assertThrows(RegraNegocioException.class, () -> service.agendar(pedido()));
         verify(procedimentos, never()).save(any());
     }

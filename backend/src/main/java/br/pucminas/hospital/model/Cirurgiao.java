@@ -7,7 +7,7 @@ import br.pucminas.hospital.exception.RegraNegocioException;
 import br.pucminas.hospital.model.enums.TipoProfissional;
 import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
-import jakarta.persistence.Transient;
+import jakarta.persistence.OneToMany;
 
 /** Medico que realiza procedimentos cirurgicos na sua area. */
 @Entity
@@ -16,8 +16,7 @@ public class Cirurgiao extends Medico {
 
     private String areaCirurgica;
 
-    // TODO(dono: Procedimento): mapear como @OneToMany quando ProcedimentoCirurgico virar entidade.
-    @Transient
+    @OneToMany(mappedBy = "profissionalResponsavel")
     private List<ProcedimentoCirurgico> procedimentos = new ArrayList<>();
 
     protected Cirurgiao() {
@@ -32,7 +31,9 @@ public class Cirurgiao extends Medico {
         if (procedimento == null) {
             throw new RegraNegocioException("Procedimento e obrigatorio");
         }
-        procedimentos.add(procedimento);
+        if (!procedimentos.contains(procedimento)) {
+            procedimentos.add(procedimento);
+        }
     }
 
     public List<ProcedimentoCirurgico> getProcedimentos() { return List.copyOf(procedimentos); }

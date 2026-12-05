@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Optional;
 
@@ -19,6 +20,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import br.pucminas.hospital.dto.ConsultaRequest;
 import br.pucminas.hospital.dto.ConsultaResponse;
 import br.pucminas.hospital.dto.ReagendarRequest;
+import br.pucminas.hospital.exception.ProfissionalIncompativelException;
 import br.pucminas.hospital.exception.RecursoNaoEncontradoException;
 import br.pucminas.hospital.exception.RegraNegocioException;
 import br.pucminas.hospital.model.Consulta;
@@ -41,6 +43,7 @@ class ConsultaServiceTest {
     @Mock ConsultaRepository consultas;
     @Mock PacienteRepository pacientes;
     @Mock ProfissionalSaudeRepository profissionais;
+    @Mock DisponibilidadeProfissional disponibilidade;
     @InjectMocks ConsultaService service;
 
     Paciente paciente;
@@ -61,7 +64,8 @@ class ConsultaServiceTest {
 
     @Test
     void doisAtendimentosNoMesmoHorarioSaoBloqueados() {
-        when(consultas.existeConflito(2L, data, horario)).thenReturn(true);
+        doThrow(new RegraNegocioException("Profissional ja possui atendimento neste dia e horario"))
+                .when(disponibilidade).garantirLivre(2L, LocalDateTime.of(data, horario));
 
         assertThrows(RegraNegocioException.class, () -> service.agendar(rotina()));
         verify(consultas, never()).save(any());
@@ -69,13 +73,11 @@ class ConsultaServiceTest {
 
     @Test
     void horarioLivreQuandoNaoHaConflito() {
-        when(consultas.existeConflito(2L, data, horario)).thenReturn(false);
-
         ConsultaResponse criada = service.agendar(rotina());
 
         assertEquals(StatusConsulta.AGENDADA, criada.status());
         assertEquals(TipoConsulta.ROTINA, criada.tipo());
-        verify(consultas).existeConflito(2L, data, horario);
+        verify(disponibilidade).garantirLivre(2L, LocalDateTime.of(data, horario));
         verify(consultas).save(any(Consulta.class));
     }
 
@@ -84,13 +86,13 @@ class ConsultaServiceTest {
         MedicoEspecialista cardiologista = new MedicoEspecialista("Dra. Mariana", "CRM-MG 45231", Especialidade.CARDIOLOGIA);
         ReflectionTestUtils.setField(cardiologista, "id", 2L);
         when(profissionais.findById(2L)).thenReturn(Optional.of(cardiologista));
-        when(consultas.existeConflito(2L, data, horario)).thenReturn(false);
 
         ConsultaResponse criada = service.agendar(especializada(Especialidade.CARDIOLOGIA));
         assertEquals(TipoConsulta.ESPECIALIZADA, criada.tipo());
         assertEquals(Especialidade.CARDIOLOGIA, criada.especialidade());
 
-        assertThrows(RegraNegocioException.class, () -> service.agendar(especializada(Especialidade.ORTOPEDIA)));
+        assertThrows(ProfissionalIncompativelException.class,
+                () -> service.agendar(especializada(Especialidade.ORTOPEDIA)));
     }
 
     @Test
@@ -109,7 +111,6 @@ class ConsultaServiceTest {
         when(consultas.findById(4L)).thenReturn(Optional.of(original));
         LocalDate novaData = data.plusDays(1);
         LocalTime novoHorario = LocalTime.of(9, 30);
-        when(consultas.existeConflito(2L, novaData, novoHorario)).thenReturn(false);
 
         ConsultaResponse nova = service.reagendar(4L, new ReagendarRequest(novaData, novoHorario));
 
@@ -210,7 +211,7 @@ class ConsultaServiceTest {
         consulta.iniciarAtendimento();
         when(consultas.findById(16L)).thenReturn(Optional.of(consulta));
 
-        assertThrows(RegraNegocioException.class, () -> service.concluir(16L, "nao deve gravar"));
+        assertThrows(ProfissionalIncompativelException.class, () -> service.concluir(16L, "nao deve gravar"));
         assertEquals(StatusConsulta.EM_ATENDIMENTO, consulta.getStatus());
         assertEquals("obs inicial", consulta.getObservacoes());
     }

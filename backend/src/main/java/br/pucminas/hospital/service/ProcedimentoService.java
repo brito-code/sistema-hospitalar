@@ -15,7 +15,6 @@ import br.pucminas.hospital.model.Paciente;
 import br.pucminas.hospital.model.ProcedimentoCirurgico;
 import br.pucminas.hospital.model.ProfissionalSaude;
 import br.pucminas.hospital.model.enums.StatusProcedimento;
-import br.pucminas.hospital.repository.ConsultaRepository;
 import br.pucminas.hospital.repository.PacienteRepository;
 import br.pucminas.hospital.repository.ProcedimentoCirurgicoRepository;
 import br.pucminas.hospital.repository.ProfissionalSaudeRepository;
@@ -25,16 +24,16 @@ import br.pucminas.hospital.repository.ProfissionalSaudeRepository;
 public class ProcedimentoService {
 
     private final ProcedimentoCirurgicoRepository procedimentos;
-    private final ConsultaRepository consultas;
     private final PacienteRepository pacientes;
     private final ProfissionalSaudeRepository profissionais;
+    private final DisponibilidadeProfissional disponibilidade;
 
-    public ProcedimentoService(ProcedimentoCirurgicoRepository procedimentos, ConsultaRepository consultas,
-            PacienteRepository pacientes, ProfissionalSaudeRepository profissionais) {
+    public ProcedimentoService(ProcedimentoCirurgicoRepository procedimentos, PacienteRepository pacientes,
+            ProfissionalSaudeRepository profissionais, DisponibilidadeProfissional disponibilidade) {
         this.procedimentos = procedimentos;
-        this.consultas = consultas;
         this.pacientes = pacientes;
         this.profissionais = profissionais;
+        this.disponibilidade = disponibilidade;
     }
 
     public ProcedimentoResponse agendar(ProcedimentoRequest req) {
@@ -43,10 +42,12 @@ public class ProcedimentoService {
         ProfissionalSaude profissional = profissionais.findById(req.profissionalId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Profissional", req.profissionalId()));
 
-        // o construtor ja rejeita responsavel que nao e cirurgiao
         ProcedimentoCirurgico procedimento = new ProcedimentoCirurgico(paciente, profissional, req.descricao(),
-                req.dataHoraAgendada());
-        garantirHorarioLivre(req.profissionalId(), req.dataHoraAgendada());
+                req.tipoCirurgia(), req.sala(), req.observacoesPreOperatorias(), req.dataHoraAgendada());
+        disponibilidade.garantirLivre(req.profissionalId(), req.dataHoraAgendada());
+        if (procedimentos.salaOcupada(procedimento.getSala(), req.dataHoraAgendada())) {
+            throw new RegraNegocioException("Sala cirurgica ja reservada neste periodo");
+        }
         return ProcedimentoResponse.de(procedimentos.save(procedimento));
     }
 
@@ -77,15 +78,6 @@ public class ProcedimentoService {
         ProcedimentoCirurgico procedimento = obter(id);
         procedimento.cancelar();
         return ProcedimentoResponse.de(procedimento);
-    }
-
-    /** RN3: o cirurgiao nao pode ter outro procedimento nem uma consulta no mesmo dia e horario. */
-    private void garantirHorarioLivre(Long profissionalId, LocalDateTime dataHora) {
-        boolean conflito = procedimentos.existeConflito(profissionalId, dataHora)
-                || consultas.existeConflito(profissionalId, dataHora.toLocalDate(), dataHora.toLocalTime());
-        if (conflito) {
-            throw new RegraNegocioException("Profissional ja possui atendimento neste dia e horario");
-        }
     }
 
     private ProcedimentoCirurgico obter(Long id) {

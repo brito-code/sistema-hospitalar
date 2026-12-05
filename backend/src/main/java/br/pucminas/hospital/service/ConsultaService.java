@@ -1,7 +1,7 @@
 package br.pucminas.hospital.service;
 
 import java.time.LocalDate;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -30,12 +30,14 @@ public class ConsultaService {
     private final ConsultaRepository consultas;
     private final PacienteRepository pacientes;
     private final ProfissionalSaudeRepository profissionais;
+    private final DisponibilidadeProfissional disponibilidade;
 
     public ConsultaService(ConsultaRepository consultas, PacienteRepository pacientes,
-            ProfissionalSaudeRepository profissionais) {
+            ProfissionalSaudeRepository profissionais, DisponibilidadeProfissional disponibilidade) {
         this.consultas = consultas;
         this.pacientes = pacientes;
         this.profissionais = profissionais;
+        this.disponibilidade = disponibilidade;
     }
 
     public ConsultaResponse agendar(ConsultaRequest req) {
@@ -46,7 +48,7 @@ public class ConsultaService {
 
         Consulta consulta = criar(req, paciente, profissional);
         consulta.validarCompatibilidade();
-        garantirHorarioLivre(req.profissionalId(), req.data(), req.horario());
+        disponibilidade.garantirLivre(req.profissionalId(), LocalDateTime.of(req.data(), req.horario()));
         return ConsultaResponse.de(consultas.save(consulta));
     }
 
@@ -98,7 +100,8 @@ public class ConsultaService {
         Consulta original = obter(id);
         original.transitarPara(StatusConsulta.CANCELADA);
         consultas.saveAndFlush(original);
-        garantirHorarioLivre(original.getProfissionalResponsavel().getId(), req.novaData(), req.novoHorario());
+        disponibilidade.garantirLivre(original.getProfissionalResponsavel().getId(),
+                LocalDateTime.of(req.novaData(), req.novoHorario()));
         Consulta nova = original.reagendar(req.novaData(), req.novoHorario());
         return ConsultaResponse.de(consultas.save(nova));
     }
@@ -113,12 +116,6 @@ public class ConsultaService {
         }
         return new ConsultaRotina(paciente, profissional, req.data(), req.horario(), req.motivo(),
                 req.observacoesMedicas());
-    }
-
-    private void garantirHorarioLivre(Long profissionalId, LocalDate data, LocalTime horario) {
-        if (consultas.existeConflito(profissionalId, data, horario)) {
-            throw new RegraNegocioException("Profissional ja possui atendimento neste dia e horario");
-        }
     }
 
     private Consulta obter(Long id) {

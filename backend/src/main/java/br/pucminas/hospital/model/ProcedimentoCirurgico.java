@@ -17,6 +17,10 @@ import jakarta.persistence.Enumerated;
 public class ProcedimentoCirurgico extends Atendimento {
 
     private String descricao;
+    private String tipoCirurgia;
+    private String sala;
+    private String observacoesPreOperatorias;
+    private String observacoesPosOperatorias;
 
     private LocalDateTime dataHoraAgendada;
     private LocalDateTime dataHoraInicio;
@@ -29,18 +33,30 @@ public class ProcedimentoCirurgico extends Atendimento {
     }
 
     public ProcedimentoCirurgico(Paciente paciente, ProfissionalSaude responsavel, String descricao,
-            LocalDateTime dataHoraAgendada) {
+            String tipoCirurgia, String sala, String observacoesPreOperatorias, LocalDateTime dataHoraAgendada) {
         super(paciente, responsavel);
         if (descricao == null || descricao.isBlank()) {
             throw new RegraNegocioException("Descricao do procedimento e obrigatoria");
+        }
+        if (tipoCirurgia == null || tipoCirurgia.isBlank()) {
+            throw new RegraNegocioException("Tipo de cirurgia e obrigatorio");
+        }
+        if (sala == null || sala.isBlank()) {
+            throw new RegraNegocioException("Sala cirurgica e obrigatoria");
         }
         if (dataHoraAgendada == null) {
             throw new RegraNegocioException("Data e hora do procedimento sao obrigatorias");
         }
         this.descricao = descricao.trim();
+        this.tipoCirurgia = tipoCirurgia.trim();
+        this.sala = sala.trim();
+        this.observacoesPreOperatorias = observacoesPreOperatorias == null ? null : observacoesPreOperatorias.trim();
         this.dataHoraAgendada = dataHoraAgendada;
         this.status = StatusProcedimento.AGENDADO;
-        exigirCirurgiao(); // falha ja no agendamento, nao so na conclusao
+        exigirCirurgiao();
+        if (responsavel instanceof Cirurgiao cirurgiao) {
+            cirurgiao.registrarProcedimento(this);
+        }
     }
 
     public void iniciar(LocalDateTime momento) {
@@ -54,6 +70,9 @@ public class ProcedimentoCirurgico extends Atendimento {
         realizar(observacoes);
         this.status = StatusProcedimento.CONCLUIDO;
         this.dataHoraFim = momento;
+        if (observacoes != null && !observacoes.isBlank()) {
+            this.observacoesPosOperatorias = observacoes.trim();
+        }
     }
 
     public void cancelar() {
@@ -94,6 +113,10 @@ public class ProcedimentoCirurgico extends Atendimento {
     }
 
     public String getDescricao() { return descricao; }
+    public String getTipoCirurgia() { return tipoCirurgia; }
+    public String getSala() { return sala; }
+    public String getObservacoesPreOperatorias() { return observacoesPreOperatorias; }
+    public String getObservacoesPosOperatorias() { return observacoesPosOperatorias; }
     public LocalDateTime getDataHoraAgendada() { return dataHoraAgendada; }
     public LocalDateTime getDataHoraInicio() { return dataHoraInicio; }
     public LocalDateTime getDataHoraFim() { return dataHoraFim; }

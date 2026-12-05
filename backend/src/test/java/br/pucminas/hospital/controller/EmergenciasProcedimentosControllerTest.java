@@ -74,7 +74,7 @@ class EmergenciasProcedimentosControllerTest {
 
     private String corpoProcedimento(long profissionalId, String dataHora) {
         return """
-                {"pacienteId":%d,"profissionalId":%d,"descricao":"Apendicectomia","dataHoraAgendada":"%s"}"""
+                {"pacienteId":%d,"profissionalId":%d,"descricao":"Apendicectomia","tipoCirurgia":"Geral","sala":"Sala 1","dataHoraAgendada":"%s"}"""
                 .formatted(pacienteId, profissionalId, dataHora);
     }
 

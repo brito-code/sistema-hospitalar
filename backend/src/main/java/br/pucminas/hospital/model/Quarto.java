@@ -2,6 +2,7 @@ package br.pucminas.hospital.model;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 import br.pucminas.hospital.model.enums.SituacaoQuarto;
 import br.pucminas.hospital.model.enums.TipoQuarto;
@@ -15,6 +16,9 @@ import jakarta.persistence.OneToMany;
 
 @Entity
 public class Quarto {
+
+    /** Criterio pronto para {@code QuartoService.buscar}: quartos com ao menos uma vaga. */
+    public static final Predicate<Quarto> DISPONIVEL = Quarto::temVaga;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

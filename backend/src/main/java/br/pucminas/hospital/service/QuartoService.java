@@ -48,6 +48,11 @@ public class QuartoService {
     }
 
     @Transactional(readOnly = true)
+    public List<QuartoResponse> listarDisponiveis() {
+        return buscar(Quarto.DISPONIVEL, POR_ANDAR_E_NUMERO);
+    }
+
+    @Transactional(readOnly = true)
     public QuartoResponse buscar(Long id) {
         return QuartoResponse.de(obter(id));
     }

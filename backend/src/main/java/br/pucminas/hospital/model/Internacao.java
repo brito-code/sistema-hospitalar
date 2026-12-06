@@ -3,6 +3,7 @@ package br.pucminas.hospital.model;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.function.Predicate;
 
 import br.pucminas.hospital.exception.AltaInvalidaException;
 import br.pucminas.hospital.exception.QuartoSemVagaException;
@@ -17,6 +18,9 @@ public class Internacao extends Atendimento {
 
     public static final String SITUACAO_ATIVA = "ATIVA";
     public static final String SITUACAO_ALTA = "ALTA";
+
+    /** Criterio pronto para {@code InternacaoService.buscarInternacoes}: internacoes sem alta. */
+    public static final Predicate<Internacao> ATIVA = Internacao::isAtiva;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "quarto_id")

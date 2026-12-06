@@ -40,6 +40,11 @@ public class QuartoController {
         return service.listar(situacao);
     }
 
+    @GetMapping("/disponiveis")
+    public List<QuartoResponse> disponiveis() {
+        return service.listarDisponiveis();
+    }
+
     @GetMapping("/{id}")
     public QuartoResponse buscar(@PathVariable Long id) {
         return service.buscar(id);

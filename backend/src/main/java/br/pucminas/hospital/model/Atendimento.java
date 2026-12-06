@@ -2,6 +2,8 @@ package br.pucminas.hospital.model;
 
 import java.time.LocalDateTime;
 
+import br.pucminas.hospital.model.enums.Modalidade;
+
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -53,6 +55,12 @@ public abstract class Atendimento {
     protected abstract void validarRealizacao();
 
     public abstract LocalDateTime getDataReferencia();
+
+    /** Modalidade do atendimento, usada nos filtros e indicadores sem precisar de instanceof. */
+    public abstract Modalidade getModalidade();
+
+    /** Situacao atual no ciclo de vida da modalidade (ex.: AGENDADA, EM_ATENDIMENTO, ATIVA). */
+    public abstract String getSituacao();
 
     /** Observacoes registradas no agendamento, sem passar pela realizacao do atendimento. */
     protected void definirObservacoes(String observacoes) {

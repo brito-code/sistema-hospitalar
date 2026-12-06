@@ -6,6 +6,7 @@ import java.time.temporal.ChronoUnit;
 
 import br.pucminas.hospital.exception.AltaInvalidaException;
 import br.pucminas.hospital.exception.QuartoSemVagaException;
+import br.pucminas.hospital.model.enums.Modalidade;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
@@ -13,6 +14,9 @@ import jakarta.persistence.ManyToOne;
 
 @Entity
 public class Internacao extends Atendimento {
+
+    public static final String SITUACAO_ATIVA = "ATIVA";
+    public static final String SITUACAO_ALTA = "ALTA";
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "quarto_id")
@@ -66,6 +70,17 @@ public class Internacao extends Atendimento {
 
     public boolean isAtiva() {
         return dataEfetivaAlta == null;
+    }
+
+    @Override
+    public Modalidade getModalidade() {
+        return Modalidade.INTERNACAO;
+    }
+
+    /** Internacao nao tem enum de status: ATIVA enquanto nao recebe alta, ALTA depois. */
+    @Override
+    public String getSituacao() {
+        return isAtiva() ? SITUACAO_ATIVA : SITUACAO_ALTA;
     }
 
     public long getDiasInternado() {

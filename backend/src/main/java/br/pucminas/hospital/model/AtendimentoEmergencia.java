@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.Comparator;
 
 import br.pucminas.hospital.exception.RegraNegocioException;
+import br.pucminas.hospital.model.enums.Modalidade;
 import br.pucminas.hospital.model.enums.Prioridade;
 import br.pucminas.hospital.model.enums.StatusEmergencia;
 import jakarta.persistence.Entity;
@@ -108,6 +109,16 @@ public class AtendimentoEmergencia extends Atendimento {
     @Override
     public LocalDateTime getDataReferencia() {
         return dataHoraChegada;
+    }
+
+    @Override
+    public Modalidade getModalidade() {
+        return Modalidade.EMERGENCIA;
+    }
+
+    @Override
+    public String getSituacao() {
+        return status == null ? null : status.name();
     }
 
     public Prioridade getPrioridade() { return prioridade; }

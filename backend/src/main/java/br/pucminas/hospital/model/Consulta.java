@@ -6,6 +6,7 @@ import java.time.LocalTime;
 
 import br.pucminas.hospital.exception.RegraNegocioException;
 import br.pucminas.hospital.model.enums.Especialidade;
+import br.pucminas.hospital.model.enums.Modalidade;
 import br.pucminas.hospital.model.enums.StatusConsulta;
 import br.pucminas.hospital.model.enums.TipoConsulta;
 import jakarta.persistence.Entity;
@@ -89,6 +90,16 @@ public abstract class Consulta extends Atendimento {
             return null;
         }
         return LocalDateTime.of(data, horario);
+    }
+
+    @Override
+    public Modalidade getModalidade() {
+        return Modalidade.CONSULTA;
+    }
+
+    @Override
+    public String getSituacao() {
+        return status == null ? null : status.name();
     }
 
     public LocalDate getData() { return data; }

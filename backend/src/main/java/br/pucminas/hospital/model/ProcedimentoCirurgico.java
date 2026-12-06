@@ -3,6 +3,7 @@ package br.pucminas.hospital.model;
 import java.time.LocalDateTime;
 
 import br.pucminas.hospital.exception.RegraNegocioException;
+import br.pucminas.hospital.model.enums.Modalidade;
 import br.pucminas.hospital.model.enums.StatusProcedimento;
 import br.pucminas.hospital.model.enums.TipoProfissional;
 import jakarta.persistence.Entity;
@@ -110,6 +111,16 @@ public class ProcedimentoCirurgico extends Atendimento {
     @Override
     public LocalDateTime getDataReferencia() {
         return dataHoraAgendada;
+    }
+
+    @Override
+    public Modalidade getModalidade() {
+        return Modalidade.PROCEDIMENTO_CIRURGICO;
+    }
+
+    @Override
+    public String getSituacao() {
+        return status == null ? null : status.name();
     }
 
     public String getDescricao() { return descricao; }

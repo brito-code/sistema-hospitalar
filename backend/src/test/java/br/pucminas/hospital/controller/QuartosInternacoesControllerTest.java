@@ -51,9 +51,13 @@ class QuartosInternacoesControllerTest {
     }
 
     private String corpoInternacao(long quartoId) {
+        return corpoInternacao(quartoId, pacienteId);
+    }
+
+    private String corpoInternacao(long quartoId, long paciente) {
         return """
                 {"pacienteId":%d,"profissionalId":%d,"quartoId":%d,"dataEntrada":"2026-05-10"}"""
-                .formatted(pacienteId, profissionalId, quartoId);
+                .formatted(paciente, profissionalId, quartoId);
     }
 
     @Test
@@ -85,12 +89,29 @@ class QuartosInternacoesControllerTest {
                 .andReturn().getResponse().getContentAsString();
         long id = Long.parseLong(resp.replaceAll(".*\"id\":(\\d+).*", "$1"));
 
-        // quarto lotado -> 409
-        mvc.perform(post("/internacoes").contentType(MediaType.APPLICATION_JSON).content(corpoInternacao(quarto)))
-                .andExpect(status().isConflict());
+        // quarto lotado (outro paciente, para a recusa ser por falta de vaga) -> 409
+        long outro = pacienteRepo.save(new Paciente("Bia")).getId();
+        mvc.perform(post("/internacoes").contentType(MediaType.APPLICATION_JSON).content(corpoInternacao(quarto, outro)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensagem").value(org.hamcrest.Matchers.containsString("nao possui vaga")));
+        // mesmo paciente ja internado, em quarto com vaga -> 409
+        long livre = criarQuarto(2);
+        mvc.perform(post("/internacoes").contentType(MediaType.APPLICATION_JSON).content(corpoInternacao(livre)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensagem").value(org.hamcrest.Matchers.containsString("internacao ativa")));
         mvc.perform(get("/quartos/" + quarto)).andExpect(jsonPath("$.situacao").value("OCUPADO"));
 
         mvc.perform(get("/internacoes")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/internacoes").param("pacienteId", String.valueOf(pacienteId)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].quartoId").value(quarto))
+                .andExpect(jsonPath("$[0].dataEntrada").value("2026-05-10"));
+        mvc.perform(get("/internacoes").param("pacienteId", String.valueOf(outro)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/internacoes").param("pacienteId", "9999")).andExpect(status().isNotFound());
+        mvc.perform(get("/quartos/disponiveis")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1)) // so o quarto "livre"; o primeiro esta lotado
+                .andExpect(jsonPath("$[0].id").value(livre));
         mvc.perform(get("/internacoes/" + id)).andExpect(status().isOk());
 
         // alta antes da entrada -> 409

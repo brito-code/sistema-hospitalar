@@ -209,7 +209,9 @@ Responsabilidades
 
 1. Conhecer quarto, data de entrada, previsão de alta e alta efetiva.
 2. Recusar internação em quarto sem vaga.
-3. Liberar a vaga quando a alta é registrada.
+3. Registrar a alta, recusando alta repetida e data anterior à entrada.
+4. Dizer se está ativa (sem alta) e informar a situação ATIVA ou ALTA.
+5. Oferecer o critério ATIVA para as buscas.
 
 Colaborações
 
@@ -217,6 +219,8 @@ Colaborações
 2. Quarto
 3. Paciente
 4. ProfissionalSaude
+5. QuartoSemVagaException
+6. AltaInvalidaException
 
 ## Quarto
 
@@ -224,8 +228,8 @@ Responsabilidades
 
 1. Conhecer número, andar, capacidade máxima, tipo e situação.
 2. Contar a ocupação pelas internações ainda sem alta.
-3. Recusar capacidade abaixo da ocupação atual.
-4. Ficar ocupado somente quando a ocupação atinge a capacidade.
+3. Dizer se tem vaga e ficar ocupado somente quando a ocupação atinge a capacidade.
+4. Oferecer o critério DISPONIVEL para as buscas.
 
 Colaborações
 

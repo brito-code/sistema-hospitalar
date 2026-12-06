@@ -1,0 +1,321 @@
+@startuml diagrama-classe-v3
+' v3: transcrito do diagrama v2 e corrigido conforme o codigo da branch main (integrada).
+' Metodos privados e construtores ficam de fora. "~" = visibilidade de pacote.
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam nodesep 40
+skinparam ranksep 50
+hide empty members
+
+abstract class Pessoa {
+  -Long id
+  -String nome
+  -String telefone
+  -String email
+  +getId() : Long
+  +getNome() : String
+  +setNome(String) : void
+  +getTelefone() : String
+  +setTelefone(String) : void
+  +getEmail() : String
+  +setEmail(String) : void
+}
+
+class Paciente {
+  -String cpf
+  -LocalDate dataNascimento
+  -Endereco endereco
+  +atualizarDados(...) : void
+  +getIdade() : Integer
+  +calcularIdade(LocalDate) : Integer
+  +getAtendimentos() : List<Atendimento>
+  +getConsultas() : List<Consulta>
+  +getInternacoes() : List<Internacao>
+  +getCpf() : String
+  +getDataNascimento() : LocalDate
+  +getHistoricoMedico() : HistoricoMedico
+  +getEndereco() : Endereco
+}
+
+class Endereco {
+  -String logradouro
+  -String numero
+  -String complemento
+  -String bairro
+  -String cidade
+  -String uf
+  -String cep
+  +getCepFormatado() : String
+}
+
+abstract class ProfissionalSaude {
+  -String registroProfissional
+  +atualizarDados(String, String, String, String) : void
+  +atendeEspecialidade(Especialidade) : boolean
+  +getEspecialidade() : Especialidade
+  +{abstract} getTipo() : TipoProfissional
+  +getRegistroProfissional() : String
+}
+
+abstract class Medico
+class ClinicoGeral {
+  +encaminhar(Paciente, Especialidade) : Encaminhamento
+  +getTipo() : TipoProfissional
+}
+class MedicoEspecialista {
+  -Especialidade especialidade
+  +atende(Especialidade) : boolean
+  +atendeEspecialidade(Especialidade) : boolean
+  +getEspecialidade() : Especialidade
+  +setEspecialidade(Especialidade) : void
+  +getTipo() : TipoProfissional
+}
+class Cirurgiao {
+  -String areaCirurgica
+  -List<ProcedimentoCirurgico> procedimentos
+  +registrarProcedimento(ProcedimentoCirurgico) : void
+  +getProcedimentos() : List<ProcedimentoCirurgico>
+  +getAreaCirurgica() : String
+  +setAreaCirurgica(String) : void
+  +getTipo() : TipoProfissional
+}
+
+class Encaminhamento <<record>> {
+  clinicoGeral : ClinicoGeral
+  paciente : Paciente
+  especialidade : Especialidade
+}
+
+class HistoricoMedico {
+  -List<Atendimento> atendimentos
+  +getAtendimentosOrdenados() : List<Atendimento>
+  +getConsultasRealizadas() : List<Consulta>
+  +getInternacoes() : List<Internacao>
+  +getEmergencias() : List<AtendimentoEmergencia>
+  +getProcedimentosCirurgicos() : List<ProcedimentoCirurgico>
+}
+
+abstract class Atendimento {
+  -Long id
+  -Paciente paciente
+  -ProfissionalSaude profissionalResponsavel
+  -String observacoes
+  +realizar(String) : void
+  #{abstract} validarRealizacao() : void
+  +{abstract} getDataReferencia() : LocalDateTime
+  +{abstract} getModalidade() : Modalidade
+  +{abstract} getSituacao() : String
+  #definirObservacoes(String) : void
+  +getId() : Long
+  +getPaciente() : Paciente
+  +getProfissionalResponsavel() : ProfissionalSaude
+  +getObservacoes() : String
+}
+
+class Internacao {
+  +{static} SITUACAO_ATIVA : String
+  +{static} SITUACAO_ALTA : String
+  +{static} ATIVA : Predicate<Internacao>
+  -Quarto quarto
+  -LocalDate dataEntrada
+  -LocalDate dataPrevistaAlta
+  -LocalDate dataEfetivaAlta
+  +alocarNoQuarto() : void
+  #validarRealizacao() : void
+  +getDataReferencia() : LocalDateTime
+  +darAlta(LocalDate) : void
+  +isAtiva() : boolean
+  +getModalidade() : Modalidade
+  +getSituacao() : String
+  +getDiasInternado() : long
+}
+
+class Quarto {
+  +{static} DISPONIVEL : Predicate<Quarto>
+  -Long id
+  -String numero
+  -int andar
+  -int capacidadeMaxima
+  -TipoQuarto tipo
+  -List<Internacao> internacoes
+  +getOcupacaoAtual() : int
+  +temVaga() : boolean
+  +getSituacao() : SituacaoQuarto
+  +atualizar(String, int, int, TipoQuarto) : void
+  ~adicionarInternacao(Internacao) : void
+  +getInternacoes() : List<Internacao>
+}
+
+abstract class Consulta {
+  -LocalDate data
+  -LocalTime horario
+  -String motivo
+  -StatusConsulta status
+  +validarCompatibilidade() : void
+  +transitarPara(StatusConsulta) : void
+  +iniciarAtendimento() : void
+  +marcarNaoComparecimento() : void
+  +concluir(String) : void
+  +{abstract} reagendar(LocalDate, LocalTime) : Consulta
+  +{abstract} getTipo() : TipoConsulta
+  +getEspecialidadeSolicitada() : Especialidade
+  +getDataReferencia() : LocalDateTime
+  +getModalidade() : Modalidade
+  +getSituacao() : String
+  +getData() : LocalDate
+  +getHorario() : LocalTime
+  +getStatus() : StatusConsulta
+  +getMotivo() : String
+}
+class ConsultaRotina {
+  #validarRealizacao() : void
+  +getTipo() : TipoConsulta
+  +reagendar(LocalDate, LocalTime) : Consulta
+}
+class ConsultaEspecializada {
+  -Especialidade especialidade
+  #validarRealizacao() : void
+  +getTipo() : TipoConsulta
+  +getEspecialidadeSolicitada() : Especialidade
+  +reagendar(LocalDate, LocalTime) : Consulta
+}
+
+class AtendimentoEmergencia {
+  +{static} ORDEM_DA_FILA : Comparator<AtendimentoEmergencia>
+  -Prioridade prioridade
+  -StatusEmergencia status
+  -String queixaPrincipal
+  -LocalDateTime dataHoraChegada
+  -LocalDateTime dataHoraInicio
+  -LocalDateTime dataHoraFim
+  +classificar(Prioridade) : void
+  +iniciarAtendimento(LocalDateTime) : void
+  +concluir(String, LocalDateTime) : void
+  +isAguardando() : boolean
+  #validarRealizacao() : void
+  +getDataReferencia() : LocalDateTime
+  +getModalidade() : Modalidade
+  +getSituacao() : String
+}
+
+class ProcedimentoCirurgico {
+  -String descricao
+  -String tipoCirurgia
+  -String sala
+  -String observacoesPreOperatorias
+  -String observacoesPosOperatorias
+  -LocalDateTime dataHoraAgendada
+  -LocalDateTime dataHoraInicio
+  -LocalDateTime dataHoraFim
+  -StatusProcedimento status
+  +iniciar(LocalDateTime) : void
+  +concluir(String, LocalDateTime) : void
+  +cancelar() : void
+  #validarRealizacao() : void
+  +getDataReferencia() : LocalDateTime
+  +getModalidade() : Modalidade
+  +getSituacao() : String
+  +getTipoCirurgia() : String
+  +getSala() : String
+  +getObservacoesPreOperatorias() : String
+  +getObservacoesPosOperatorias() : String
+}
+
+enum TipoQuarto {
+  ENFERMARIA
+  APARTAMENTO
+  UTI
+}
+enum SituacaoQuarto {
+  DISPONIVEL
+  OCUPADO
+}
+enum Especialidade {
+  CARDIOLOGIA
+  NEUROLOGIA
+  ORTOPEDIA
+}
+enum Prioridade {
+  BAIXA
+  MODERADA
+  ALTA
+  CRITICA
+  +getNivel() : int
+}
+enum StatusEmergencia {
+  AGUARDANDO_AVALIACAO
+  EM_ATENDIMENTO
+  CONCLUIDO
+  +podeIrPara(StatusEmergencia) : boolean
+  +isFinal() : boolean
+}
+enum StatusConsulta {
+  AGENDADA
+  CONFIRMADA
+  EM_ATENDIMENTO
+  CONCLUIDA
+  CANCELADA
+  NAO_COMPARECEU
+  +podeIrPara(StatusConsulta) : boolean
+  +isFinal() : boolean
+}
+enum StatusProcedimento {
+  AGENDADO
+  EM_ANDAMENTO
+  CONCLUIDO
+  CANCELADO
+  +podeIrPara(StatusProcedimento) : boolean
+  +isFinal() : boolean
+}
+enum Modalidade {
+  CONSULTA
+  INTERNACAO
+  EMERGENCIA
+  PROCEDIMENTO_CIRURGICO
+}
+enum TipoConsulta {
+  ROTINA
+  ESPECIALIZADA
+}
+enum TipoProfissional {
+  CLINICO_GERAL
+  ESPECIALISTA
+  CIRURGIAO
+}
+
+Pessoa <|-- Paciente
+Pessoa <|-- ProfissionalSaude
+ProfissionalSaude <|-- Medico
+Medico <|-- ClinicoGeral
+Medico <|-- MedicoEspecialista
+Medico <|-- Cirurgiao
+
+Atendimento <|-- Internacao
+Atendimento <|-- Consulta
+Atendimento <|-- AtendimentoEmergencia
+Atendimento <|-- ProcedimentoCirurgico
+Consulta <|-- ConsultaRotina
+Consulta <|-- ConsultaEspecializada
+
+Paciente "1" *-- "1" Endereco : possui
+Paciente "1" <-- "0..*" Atendimento : atende
+ProfissionalSaude "1" <-- "0..*" Atendimento : responsavel
+Quarto "1" o-- "0..*" Internacao : ocupa
+ClinicoGeral ..> Encaminhamento
+Paciente ..> HistoricoMedico : cria
+HistoricoMedico o-- "0..*" Atendimento : agrega
+Cirurgiao "1" --> "0..*" ProcedimentoCirurgico : realiza
+
+Quarto ..> TipoQuarto
+Quarto ..> SituacaoQuarto
+MedicoEspecialista ..> Especialidade
+ConsultaEspecializada ..> Especialidade
+Consulta ..> StatusConsulta
+Consulta ..> TipoConsulta
+AtendimentoEmergencia ..> Prioridade
+AtendimentoEmergencia ..> StatusEmergencia
+ProcedimentoCirurgico ..> StatusProcedimento
+ProfissionalSaude ..> TipoProfissional
+Atendimento ..> Modalidade
+@enduml

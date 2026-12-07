@@ -5,16 +5,24 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+import br.pucminas.hospital.model.enums.StatusConsulta;
+
 /**
  * Organiza os atendimentos ja ligados ao paciente. Nao e tabela: a chave estrangeira
  * continua em {@link Atendimento}.
  */
 public class HistoricoMedico {
 
+    private final Paciente paciente;
     private final List<Atendimento> atendimentos;
 
-    public HistoricoMedico(List<Atendimento> atendimentos) {
+    public HistoricoMedico(Paciente paciente, List<Atendimento> atendimentos) {
+        this.paciente = paciente;
         this.atendimentos = atendimentos == null ? List.of() : atendimentos;
+    }
+
+    public Paciente getPaciente() {
+        return paciente;
     }
 
     /** Do atendimento mais antigo para o mais recente. */
@@ -25,12 +33,36 @@ public class HistoricoMedico {
                 .toList();
     }
 
-    public List<Consulta> getConsultasRealizadas() {
+    /** Todas as consultas do paciente, em qualquer status. */
+    public List<Consulta> getConsultas() {
         return porTipo(Consulta.class);
     }
 
+    /** So as consultas ja concluidas. Agendada, cancelada e nao compareceu ficam de fora. */
+    public List<Consulta> getConsultasRealizadas() {
+        List<Consulta> realizadas = new ArrayList<>();
+        for (Consulta consulta : getConsultas()) {
+            if (consulta.getStatus() == StatusConsulta.CONCLUIDA) {
+                realizadas.add(consulta);
+            }
+        }
+        return List.copyOf(realizadas);
+    }
+
+    /** Todas as internacoes, ativas ou com alta. */
     public List<Internacao> getInternacoes() {
         return porTipo(Internacao.class);
+    }
+
+    /** Internacoes que ja receberam alta. A ativa continua na linha do tempo e em {@link #getInternacoes()}. */
+    public List<Internacao> getInternacoesRealizadas() {
+        List<Internacao> realizadas = new ArrayList<>();
+        for (Internacao internacao : getInternacoes()) {
+            if (!internacao.isAtiva()) {
+                realizadas.add(internacao);
+            }
+        }
+        return List.copyOf(realizadas);
     }
 
     public List<AtendimentoEmergencia> getEmergencias() {

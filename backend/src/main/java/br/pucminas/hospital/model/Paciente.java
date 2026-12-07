@@ -85,7 +85,7 @@ public class Paciente extends Pessoa {
 
     /** Historico organizado pela classe de dominio, sem duplicar a lista de atendimentos. */
     public HistoricoMedico getHistoricoMedico() {
-        return new HistoricoMedico(atendimentos);
+        return new HistoricoMedico(this, atendimentos);
     }
 
     /** Historico completo, do atendimento mais antigo para o mais recente. */
@@ -94,7 +94,7 @@ public class Paciente extends Pessoa {
     }
 
     public List<Consulta> getConsultas() {
-        return getHistoricoMedico().getConsultasRealizadas();
+        return getHistoricoMedico().getConsultas();
     }
 
     public List<Internacao> getInternacoes() {

@@ -4,6 +4,9 @@ import java.net.URI;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import java.time.LocalDateTime;
+
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,8 +43,9 @@ public class ProfissionalController {
     }
 
     @GetMapping
-    public List<ProfissionalResponse> listar(@RequestParam(required = false) Especialidade especialidade) {
-        return service.listar(especialidade);
+    public List<ProfissionalResponse> listar(@RequestParam(required = false) Especialidade especialidade,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime disponivelEm) {
+        return service.listar(especialidade, disponivelEm);
     }
 
     @GetMapping("/{id}")

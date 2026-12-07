@@ -67,6 +67,15 @@ public class QuartoService {
         return QuartoResponse.de(q);
     }
 
+    /** RN6: quarto que ja teve internacao fica no historico e nao pode ser excluido. */
+    public void remover(Long id) {
+        Quarto q = obter(id);
+        if (!q.getInternacoes().isEmpty()) {
+            throw new RegraNegocioException("Quarto possui internacoes no historico e nao pode ser excluido");
+        }
+        quartos.delete(q);
+    }
+
     private Quarto obter(Long id) {
         return quartos.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Quarto", id));
     }

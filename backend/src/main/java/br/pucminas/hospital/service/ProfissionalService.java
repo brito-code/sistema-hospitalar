@@ -28,6 +28,8 @@ import br.pucminas.hospital.model.ProfissionalSaude;
 import br.pucminas.hospital.model.enums.Especialidade;
 import br.pucminas.hospital.repository.PacienteRepository;
 import br.pucminas.hospital.repository.ProfissionalSaudeRepository;
+import br.pucminas.hospital.model.Consulta;
+import java.time.LocalDateTime;
 
 @Service
 @Transactional
@@ -36,9 +38,13 @@ public class ProfissionalService {
     private final ProfissionalSaudeRepository profissionais;
     private final PacienteRepository pacientes;
 
-    public ProfissionalService(ProfissionalSaudeRepository profissionais, PacienteRepository pacientes) {
+    private final DisponibilidadeProfissional disponibilidade;
+
+    public ProfissionalService(ProfissionalSaudeRepository profissionais, PacienteRepository pacientes,
+            DisponibilidadeProfissional disponibilidade) {
         this.profissionais = profissionais;
         this.pacientes = pacientes;
+        this.disponibilidade = disponibilidade;
     }
 
     public ProfissionalResponse cadastrar(ProfissionalRequest req) {
@@ -52,13 +58,19 @@ public class ProfissionalService {
         return ProfissionalResponse.de(profissionais.save(novo));
     }
 
-    /** Lista todos ou, com especialidade, apenas os especialistas que a atendem. */
+    /**
+     * Lista todos ou, com especialidade, apenas os especialistas que a atendem. Com {@code disponivelEm},
+     * mantem so quem esta livre numa consulta que comece nesse instante.
+     */
     @Transactional(readOnly = true)
-    public List<ProfissionalResponse> listar(Especialidade especialidade) {
+    public List<ProfissionalResponse> listar(Especialidade especialidade, LocalDateTime disponivelEm) {
         List<? extends ProfissionalSaude> encontrados = especialidade == null
                 ? profissionais.findAll().stream().sorted(Comparator.comparing(ProfissionalSaude::getNome)).toList()
                 : profissionais.buscarEspecialistas(especialidade);
-        return encontrados.stream().map(ProfissionalResponse::de).toList();
+        return encontrados.stream()
+                .filter(p -> disponivelEm == null
+                        || !disponibilidade.ocupado(p.getId(), disponivelEm, Consulta.DURACAO_PADRAO_MINUTOS))
+                .map(ProfissionalResponse::de).toList();
     }
 
     @Transactional(readOnly = true)

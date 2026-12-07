@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import br.pucminas.hospital.dto.EncaminhamentoRequest;
 import br.pucminas.hospital.dto.EncaminhamentoResponse;
+import br.pucminas.hospital.dto.ProcedimentoDoCirurgiaoResponse;
 import br.pucminas.hospital.dto.ProfissionalRequest;
 import br.pucminas.hospital.dto.ProfissionalRequest.CirurgiaoRequest;
 import br.pucminas.hospital.dto.ProfissionalRequest.ClinicoGeralRequest;
@@ -22,6 +23,7 @@ import br.pucminas.hospital.model.ClinicoGeral;
 import br.pucminas.hospital.model.Encaminhamento;
 import br.pucminas.hospital.model.MedicoEspecialista;
 import br.pucminas.hospital.model.Paciente;
+import br.pucminas.hospital.model.ProcedimentoCirurgico;
 import br.pucminas.hospital.model.ProfissionalSaude;
 import br.pucminas.hospital.model.enums.Especialidade;
 import br.pucminas.hospital.repository.PacienteRepository;
@@ -107,6 +109,20 @@ public class ProfissionalService {
             throw new RegraNegocioException("Nenhum especialista disponivel em " + req.especialidade());
         }
         return EncaminhamentoResponse.de(encaminhamento, especialistas);
+    }
+
+    /**
+     * Procedimentos que o cirurgiao realiza, na ordem da data agendada. Le a lista do proprio Cirurgiao e
+     * converte para DTO aqui dentro, enquanto a sessao esta aberta (paciente e procedimentos sao lazy).
+     */
+    @Transactional(readOnly = true)
+    public List<ProcedimentoDoCirurgiaoResponse> listarProcedimentos(Long cirurgiaoId) {
+        if (!(obter(cirurgiaoId) instanceof Cirurgiao cirurgiao)) {
+            throw new RegraNegocioException("Somente cirurgiao possui procedimentos cirurgicos");
+        }
+        return cirurgiao.getProcedimentos().stream()
+                .sorted(Comparator.comparing(ProcedimentoCirurgico::getDataHoraAgendada))
+                .map(ProcedimentoDoCirurgiaoResponse::de).toList();
     }
 
     private ProfissionalSaude criar(ProfissionalRequest req, String registro) {

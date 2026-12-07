@@ -171,6 +171,7 @@ O CPF é aceito com ou sem máscara, validado pelos dígitos verificadores e gua
 | `PATCH` | `/procedimentos/{id}/iniciar` | `AGENDADO` → `EM_ANDAMENTO` | `200`, `404`, `409` |
 | `PATCH` | `/procedimentos/{id}/concluir` | `EM_ANDAMENTO` → `CONCLUIDO`; corpo opcional `{"observacoes": "..."}` | `200`, `404`, `409` (não iniciado) |
 | `PATCH` | `/procedimentos/{id}/cancelar` | `AGENDADO` → `CANCELADO` | `200`, `404`, `409` |
+| `GET` | `/profissionais/{id}/procedimentos` | Procedimentos do cirurgião (id, data agendada, status, paciente e descrição), por data agendada | `200`, `404`, `409` (não é cirurgião) |
 
 ```json
 {

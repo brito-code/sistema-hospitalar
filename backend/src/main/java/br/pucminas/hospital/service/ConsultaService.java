@@ -2,11 +2,16 @@ package br.pucminas.hospital.service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.pucminas.hospital.busca.ConsultaGenerica;
+import br.pucminas.hospital.busca.CriteriosAtendimento;
+import br.pucminas.hospital.busca.OrdenacaoAtendimento;
 import br.pucminas.hospital.dto.ConsultaRequest;
 import br.pucminas.hospital.dto.ConsultaResponse;
 import br.pucminas.hospital.dto.ReagendarRequest;
@@ -52,9 +57,23 @@ public class ConsultaService {
         return ConsultaResponse.de(consultas.save(consulta));
     }
 
+    /** Filtros opcionais montados como criterio da consulta generica (ex.: consultas de um profissional). */
     @Transactional(readOnly = true)
-    public List<ConsultaResponse> listar(Long profissionalId, Long pacienteId, StatusConsulta status, LocalDate data) {
-        return consultas.filtrar(profissionalId, pacienteId, status, data).stream().map(ConsultaResponse::de).toList();
+    public List<ConsultaResponse> listar(Long profissionalId, Long pacienteId, StatusConsulta status, LocalDate data,
+            OrdenacaoAtendimento ordem) {
+        Predicate<Consulta> criterio = CriteriosAtendimento.<Consulta>doProfissional(profissionalId)
+                .and(CriteriosAtendimento.doPaciente(pacienteId))
+                .and(consulta -> status == null || consulta.getStatus() == status)
+                .and(consulta -> data == null || data.equals(consulta.getData()));
+        OrdenacaoAtendimento ordenacao = ordem != null ? ordem : OrdenacaoAtendimento.MAIS_ANTIGO;
+        return buscar(criterio, ordenacao.comparador());
+    }
+
+    @Transactional(readOnly = true)
+    public List<ConsultaResponse> buscar(Predicate<? super Consulta> criterio, Comparator<? super Consulta> ordenacao) {
+        return ConsultaGenerica.buscar(consultas.findAll(), criterio, ordenacao).stream()
+                .map(ConsultaResponse::de)
+                .toList();
     }
 
     @Transactional(readOnly = true)

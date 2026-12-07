@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import br.pucminas.hospital.busca.OrdenacaoAtendimento;
 import br.pucminas.hospital.dto.ConclusaoRequest;
 import br.pucminas.hospital.dto.ConsultaRequest;
 import br.pucminas.hospital.dto.ConsultaResponse;
@@ -41,8 +42,9 @@ public class ConsultaController {
     @GetMapping
     public List<ConsultaResponse> listar(@RequestParam(required = false) Long profissionalId,
             @RequestParam(required = false) Long pacienteId, @RequestParam(required = false) StatusConsulta status,
-            @RequestParam(required = false) LocalDate data) {
-        return service.listar(profissionalId, pacienteId, status, data);
+            @RequestParam(required = false) LocalDate data,
+            @RequestParam(defaultValue = "MAIS_ANTIGO") OrdenacaoAtendimento ordem) {
+        return service.listar(profissionalId, pacienteId, status, data, ordem);
     }
 
     @GetMapping("/{id}")

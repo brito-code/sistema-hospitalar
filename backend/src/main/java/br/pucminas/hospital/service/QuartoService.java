@@ -1,10 +1,13 @@
 package br.pucminas.hospital.service;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.pucminas.hospital.busca.ConsultaGenerica;
 import br.pucminas.hospital.dto.QuartoRequest;
 import br.pucminas.hospital.dto.QuartoResponse;
 import br.pucminas.hospital.exception.RecursoNaoEncontradoException;
@@ -17,6 +20,9 @@ import br.pucminas.hospital.repository.QuartoRepository;
 @Transactional
 public class QuartoService {
 
+    private static final Comparator<Quarto> POR_ANDAR_E_NUMERO = Comparator.comparingInt(Quarto::getAndar)
+            .thenComparing(Quarto::getNumero, Comparator.nullsLast(Comparator.<String>naturalOrder()));
+
     private final QuartoRepository quartos;
 
     public QuartoService(QuartoRepository quartos) {
@@ -28,11 +34,17 @@ public class QuartoService {
         return QuartoResponse.de(quartos.save(q));
     }
 
+    /** Quartos na situacao pedida (ex.: quartos disponiveis), do andar mais baixo para o mais alto. */
     @Transactional(readOnly = true)
     public List<QuartoResponse> listar(SituacaoQuarto situacao) {
-        return quartos.findAll().stream()
-                .filter(q -> situacao == null || q.getSituacao() == situacao)
-                .map(QuartoResponse::de).toList();
+        return buscar(quarto -> situacao == null || quarto.getSituacao() == situacao, POR_ANDAR_E_NUMERO);
+    }
+
+    @Transactional(readOnly = true)
+    public List<QuartoResponse> buscar(Predicate<? super Quarto> criterio, Comparator<? super Quarto> ordenacao) {
+        return ConsultaGenerica.buscar(quartos.findAll(), criterio, ordenacao).stream()
+                .map(QuartoResponse::de)
+                .toList();
     }
 
     @Transactional(readOnly = true)

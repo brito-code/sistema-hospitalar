@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import br.pucminas.hospital.busca.OrdenacaoFilaEmergencia;
 import br.pucminas.hospital.dto.ClassificacaoRequest;
 import br.pucminas.hospital.dto.ConclusaoRequest;
 import br.pucminas.hospital.dto.EmergenciaRequest;
@@ -43,10 +44,14 @@ public class EmergenciaController {
         return service.listar(pacienteId, status);
     }
 
-    /** Fila de espera ordenada por prioridade (CRITICA primeiro) e, no empate, por ordem de chegada. */
+    /**
+     * Fila de espera. Por padrao ({@code ordem=PRIORIDADE}) a mais grave vem primeiro e, no empate,
+     * quem chegou antes; {@code ordem=CHEGADA} ordena so pela chegada.
+     */
     @GetMapping("/aguardando")
-    public List<EmergenciaResponse> listarAguardando() {
-        return service.listarAguardando();
+    public List<EmergenciaResponse> listarFila(
+            @RequestParam(defaultValue = "PRIORIDADE") OrdenacaoFilaEmergencia ordem) {
+        return service.listarFila(ordem.comparador());
     }
 
     @GetMapping("/{id}")

@@ -1,11 +1,16 @@
 package br.pucminas.hospital.service;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.pucminas.hospital.busca.ConsultaGenerica;
+import br.pucminas.hospital.busca.CriteriosAtendimento;
+import br.pucminas.hospital.busca.OrdenacaoFilaEmergencia;
 import br.pucminas.hospital.dto.ClassificacaoRequest;
 import br.pucminas.hospital.dto.ConclusaoRequest;
 import br.pucminas.hospital.dto.EmergenciaRequest;
@@ -51,14 +56,24 @@ public class EmergenciaService {
 
     @Transactional(readOnly = true)
     public List<EmergenciaResponse> listar(Long pacienteId, StatusEmergencia status) {
-        return emergencias.filtrar(pacienteId, status).stream().map(EmergenciaResponse::de).toList();
+        Predicate<AtendimentoEmergencia> criterio = CriteriosAtendimento.<AtendimentoEmergencia>doPaciente(pacienteId)
+                .and(emergencia -> status == null || emergencia.getStatus() == status);
+        return buscar(criterio, OrdenacaoFilaEmergencia.CHEGADA.comparador());
     }
 
-    /** Fila do pronto-socorro: so quem aguarda avaliacao, da prioridade mais grave para a mais leve. */
+    /**
+     * Fila do pronto-socorro: so quem aguarda avaliacao, na ordem do {@link Comparator} recebido
+     * (por exemplo {@link AtendimentoEmergencia#ORDEM_DA_FILA}, que poe a prioridade mais grave primeiro).
+     */
     @Transactional(readOnly = true)
-    public List<EmergenciaResponse> listarAguardando() {
-        return emergencias.findByStatus(StatusEmergencia.AGUARDANDO_AVALIACAO).stream()
-                .sorted(AtendimentoEmergencia.ORDEM_DA_FILA)
+    public List<EmergenciaResponse> listarFila(Comparator<? super AtendimentoEmergencia> ordenacao) {
+        return buscar(AtendimentoEmergencia::isAguardando, ordenacao);
+    }
+
+    @Transactional(readOnly = true)
+    public List<EmergenciaResponse> buscar(Predicate<? super AtendimentoEmergencia> criterio,
+            Comparator<? super AtendimentoEmergencia> ordenacao) {
+        return ConsultaGenerica.buscar(emergencias.findAll(), criterio, ordenacao).stream()
                 .map(EmergenciaResponse::de)
                 .toList();
     }

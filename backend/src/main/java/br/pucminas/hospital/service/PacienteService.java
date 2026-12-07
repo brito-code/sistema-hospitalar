@@ -6,6 +6,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.pucminas.hospital.dto.AtendimentoResponse;
 import br.pucminas.hospital.dto.PacienteRequest;
 import br.pucminas.hospital.dto.PacienteResponse;
 import br.pucminas.hospital.exception.RecursoNaoEncontradoException;
@@ -47,6 +48,12 @@ public class PacienteService {
     @Transactional(readOnly = true)
     public PacienteResponse buscar(Long id) {
         return PacienteResponse.de(obter(id));
+    }
+
+    /** Historico do paciente, de todas as modalidades, na ordem definida por HistoricoMedico. */
+    @Transactional(readOnly = true)
+    public List<AtendimentoResponse> listarAtendimentos(Long id) {
+        return obter(id).getAtendimentos().stream().map(AtendimentoResponse::de).toList();
     }
 
     public PacienteResponse atualizar(Long id, PacienteRequest req) {

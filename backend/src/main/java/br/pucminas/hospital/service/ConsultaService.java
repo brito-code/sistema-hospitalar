@@ -36,13 +36,16 @@ public class ConsultaService {
     private final PacienteRepository pacientes;
     private final ProfissionalSaudeRepository profissionais;
     private final DisponibilidadeProfissional disponibilidade;
+    private final DisponibilidadePaciente disponibilidadePaciente;
 
     public ConsultaService(ConsultaRepository consultas, PacienteRepository pacientes,
-            ProfissionalSaudeRepository profissionais, DisponibilidadeProfissional disponibilidade) {
+            ProfissionalSaudeRepository profissionais, DisponibilidadeProfissional disponibilidade,
+            DisponibilidadePaciente disponibilidadePaciente) {
         this.consultas = consultas;
         this.pacientes = pacientes;
         this.profissionais = profissionais;
         this.disponibilidade = disponibilidade;
+        this.disponibilidadePaciente = disponibilidadePaciente;
     }
 
     public ConsultaResponse agendar(ConsultaRequest req) {
@@ -54,6 +57,7 @@ public class ConsultaService {
         Consulta consulta = criar(req, paciente, profissional);
         consulta.validarCompatibilidade();
         disponibilidade.garantirLivre(req.profissionalId(), LocalDateTime.of(req.data(), req.horario()));
+        disponibilidadePaciente.garantirLivre(req.pacienteId(), LocalDateTime.of(req.data(), req.horario()));
         return ConsultaResponse.de(consultas.save(consulta));
     }
 
@@ -96,6 +100,7 @@ public class ConsultaService {
     public ConsultaResponse iniciar(Long id) {
         Consulta consulta = obter(id);
         consulta.iniciarAtendimento();
+        disponibilidadePaciente.garantirSemOutroEmAndamento(consulta.getPaciente().getId(), id);
         return ConsultaResponse.de(consulta);
     }
 
@@ -120,6 +125,8 @@ public class ConsultaService {
         original.transitarPara(StatusConsulta.CANCELADA);
         consultas.saveAndFlush(original);
         disponibilidade.garantirLivre(original.getProfissionalResponsavel().getId(),
+                LocalDateTime.of(req.novaData(), req.novoHorario()));
+        disponibilidadePaciente.garantirLivre(original.getPaciente().getId(),
                 LocalDateTime.of(req.novaData(), req.novoHorario()));
         Consulta nova = original.reagendar(req.novaData(), req.novoHorario());
         return ConsultaResponse.de(consultas.save(nova));

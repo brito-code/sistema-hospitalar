@@ -9,8 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 import br.pucminas.hospital.dto.ConclusaoRequest;
 import br.pucminas.hospital.dto.ProcedimentoRequest;
 import br.pucminas.hospital.dto.ProcedimentoResponse;
+import br.pucminas.hospital.exception.AtendimentoIndisponivelException;
 import br.pucminas.hospital.exception.RecursoNaoEncontradoException;
-import br.pucminas.hospital.exception.RegraNegocioException;
 import br.pucminas.hospital.model.Paciente;
 import br.pucminas.hospital.model.ProcedimentoCirurgico;
 import br.pucminas.hospital.model.ProfissionalSaude;
@@ -27,13 +27,16 @@ public class ProcedimentoService {
     private final PacienteRepository pacientes;
     private final ProfissionalSaudeRepository profissionais;
     private final DisponibilidadeProfissional disponibilidade;
+    private final DisponibilidadePaciente disponibilidadePaciente;
 
     public ProcedimentoService(ProcedimentoCirurgicoRepository procedimentos, PacienteRepository pacientes,
-            ProfissionalSaudeRepository profissionais, DisponibilidadeProfissional disponibilidade) {
+            ProfissionalSaudeRepository profissionais, DisponibilidadeProfissional disponibilidade,
+            DisponibilidadePaciente disponibilidadePaciente) {
         this.procedimentos = procedimentos;
         this.pacientes = pacientes;
         this.profissionais = profissionais;
         this.disponibilidade = disponibilidade;
+        this.disponibilidadePaciente = disponibilidadePaciente;
     }
 
     public ProcedimentoResponse agendar(ProcedimentoRequest req) {
@@ -45,8 +48,9 @@ public class ProcedimentoService {
         ProcedimentoCirurgico procedimento = new ProcedimentoCirurgico(paciente, profissional, req.descricao(),
                 req.tipoCirurgia(), req.sala(), req.observacoesPreOperatorias(), req.dataHoraAgendada());
         disponibilidade.garantirLivre(req.profissionalId(), req.dataHoraAgendada());
+        disponibilidadePaciente.garantirLivre(req.pacienteId(), req.dataHoraAgendada());
         if (procedimentos.salaOcupada(procedimento.getSala(), req.dataHoraAgendada())) {
-            throw new RegraNegocioException("Sala cirurgica ja reservada neste periodo");
+            throw new AtendimentoIndisponivelException("Sala cirurgica ja reservada neste periodo");
         }
         return ProcedimentoResponse.de(procedimentos.save(procedimento));
     }
@@ -65,6 +69,7 @@ public class ProcedimentoService {
     public ProcedimentoResponse iniciar(Long id) {
         ProcedimentoCirurgico procedimento = obter(id);
         procedimento.iniciar(LocalDateTime.now());
+        disponibilidadePaciente.garantirSemOutroEmAndamento(procedimento.getPaciente().getId(), id);
         return ProcedimentoResponse.de(procedimento);
     }
 

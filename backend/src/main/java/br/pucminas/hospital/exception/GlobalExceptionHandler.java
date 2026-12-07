@@ -37,7 +37,10 @@ public class GlobalExceptionHandler {
         return resposta(HttpStatus.NOT_FOUND, ex.getMessage(), List.of(), req);
     }
 
-    /** Inclui AltaInvalidaException e QuartoSemVagaException: o pedido conflita com o estado atual dos dados. */
+    /**
+     * Inclui as subclasses (AtendimentoIndisponivelException, ProfissionalIncompativelException,
+     * QuartoSemVagasException, AltaInvalidaException...): o pedido conflita com o estado atual dos dados.
+     */
     @ExceptionHandler(RegraNegocioException.class)
     public ResponseEntity<ErroResposta> regraNegocio(RegraNegocioException ex, HttpServletRequest req) {
         return resposta(HttpStatus.CONFLICT, ex.getMessage(), List.of(), req);

@@ -2,6 +2,7 @@ package br.pucminas.hospital.model;
 
 import java.time.LocalDateTime;
 
+import br.pucminas.hospital.exception.ProfissionalIncompativelException;
 import br.pucminas.hospital.exception.RegraNegocioException;
 import br.pucminas.hospital.model.enums.Modalidade;
 import br.pucminas.hospital.model.enums.StatusProcedimento;
@@ -97,7 +98,7 @@ public class ProcedimentoCirurgico extends Atendimento {
     private void exigirCirurgiao() {
         ProfissionalSaude responsavel = getProfissionalResponsavel();
         if (responsavel == null || responsavel.getTipo() != TipoProfissional.CIRURGIAO) {
-            throw new RegraNegocioException("Responsavel pelo procedimento cirurgico precisa ser um cirurgiao");
+            throw new ProfissionalIncompativelException("Responsavel pelo procedimento cirurgico precisa ser um cirurgiao");
         }
     }
 

@@ -44,6 +44,7 @@ class ConsultaServiceTest {
     @Mock PacienteRepository pacientes;
     @Mock ProfissionalSaudeRepository profissionais;
     @Mock DisponibilidadeProfissional disponibilidade;
+    @Mock DisponibilidadePaciente disponibilidadePaciente;
     @InjectMocks ConsultaService service;
 
     Paciente paciente;

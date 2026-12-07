@@ -18,7 +18,7 @@ import br.pucminas.hospital.dto.QuartoRequest;
 import br.pucminas.hospital.dto.QuartoResponse;
 import br.pucminas.hospital.exception.AltaInvalidaException;
 import br.pucminas.hospital.exception.InternacaoAtivaException;
-import br.pucminas.hospital.exception.QuartoSemVagaException;
+import br.pucminas.hospital.exception.QuartoSemVagasException;
 import br.pucminas.hospital.exception.RecursoNaoEncontradoException;
 import br.pucminas.hospital.model.Internacao;
 import br.pucminas.hospital.model.Paciente;
@@ -76,7 +76,7 @@ class InternacaoServiceTest {
         internar(quarto);
         assertEquals(SituacaoQuarto.OCUPADO, quartoService.buscar(quarto).situacao());
         Long outro = novoPaciente("Bia");
-        assertThrows(QuartoSemVagaException.class, () -> internar(quarto, outro));
+        assertThrows(QuartoSemVagasException.class, () -> internar(quarto, outro));
     }
 
     @Test
@@ -144,7 +144,7 @@ class InternacaoServiceTest {
         internar(quarto);
         internar(quarto, novoPaciente("Bia"));
         Long terceiro = novoPaciente("Caio");
-        assertThrows(QuartoSemVagaException.class, () -> internar(quarto, terceiro));
+        assertThrows(QuartoSemVagasException.class, () -> internar(quarto, terceiro));
         assertEquals(2, quartoService.buscar(quarto).ocupacaoAtual());
     }
 

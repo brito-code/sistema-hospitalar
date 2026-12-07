@@ -19,4 +19,24 @@ public interface AtendimentoEmergenciaRepository extends JpaRepository<Atendimen
               and e.status <> br.pucminas.hospital.model.enums.StatusEmergencia.CONCLUIDO
             """)
     boolean existeConflito(@Param("profissionalId") Long profissionalId, @Param("dataHora") LocalDateTime dataHora);
+
+    @Query("""
+            select case when count(e) > 0 then true else false end
+            from AtendimentoEmergencia e
+            where e.paciente.id = :pacienteId
+              and e.dataHoraChegada = :dataHora
+              and e.status <> br.pucminas.hospital.model.enums.StatusEmergencia.CONCLUIDO
+            """)
+    boolean existeConflitoDoPaciente(@Param("pacienteId") Long pacienteId,
+            @Param("dataHora") LocalDateTime dataHora);
+
+    @Query("""
+            select case when count(a) > 0 then true else false end
+            from AtendimentoEmergencia a
+            where a.paciente.id = :pacienteId
+              and a.id <> :atendimentoId
+              and a.status = br.pucminas.hospital.model.enums.StatusEmergencia.EM_ATENDIMENTO
+            """)
+    boolean existeEmAndamentoDoPaciente(@Param("pacienteId") Long pacienteId,
+            @Param("atendimentoId") Long atendimentoId);
 }

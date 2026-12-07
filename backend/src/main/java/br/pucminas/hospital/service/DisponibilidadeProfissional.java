@@ -4,7 +4,7 @@ import java.time.LocalDateTime;
 
 import org.springframework.stereotype.Service;
 
-import br.pucminas.hospital.exception.RegraNegocioException;
+import br.pucminas.hospital.exception.AtendimentoIndisponivelException;
 import br.pucminas.hospital.repository.AtendimentoEmergenciaRepository;
 import br.pucminas.hospital.repository.ConsultaRepository;
 import br.pucminas.hospital.repository.ProcedimentoCirurgicoRepository;
@@ -29,7 +29,7 @@ public class DisponibilidadeProfissional {
 
     public void garantirLivre(Long profissionalId, LocalDateTime instante) {
         if (ocupado(profissionalId, instante)) {
-            throw new RegraNegocioException("Profissional ja possui atendimento neste dia e horario");
+            throw new AtendimentoIndisponivelException("Profissional ja possui atendimento neste dia e horario");
         }
     }
 

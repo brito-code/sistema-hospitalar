@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 
 import br.pucminas.hospital.exception.AltaInvalidaException;
-import br.pucminas.hospital.exception.QuartoSemVagaException;
+import br.pucminas.hospital.exception.QuartoSemVagasException;
 import br.pucminas.hospital.model.enums.SituacaoQuarto;
 import br.pucminas.hospital.model.enums.TipoQuarto;
 
@@ -40,7 +40,7 @@ class QuartoInternacaoTest {
         assertFalse(q.temVaga());
         assertEquals(SituacaoQuarto.OCUPADO, q.getSituacao());
         Internacao outra = new Internacao(paciente, medico, q, entrada, null);
-        assertThrows(QuartoSemVagaException.class, () -> outra.realizar(null));
+        assertThrows(QuartoSemVagasException.class, () -> outra.realizar(null));
         assertEquals(1, q.getOcupacaoAtual());
     }
 

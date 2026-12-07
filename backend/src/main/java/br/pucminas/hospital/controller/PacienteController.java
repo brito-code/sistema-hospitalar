@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import br.pucminas.hospital.dto.AtendimentoResponse;
 import br.pucminas.hospital.dto.PacienteRequest;
 import br.pucminas.hospital.dto.PacienteResponse;
 import br.pucminas.hospital.service.PacienteService;
@@ -43,6 +44,11 @@ public class PacienteController {
     @GetMapping("/{id}")
     public PacienteResponse buscar(@PathVariable Long id) {
         return service.buscar(id);
+    }
+
+    @GetMapping("/{id}/atendimentos")
+    public List<AtendimentoResponse> listarAtendimentos(@PathVariable Long id) {
+        return service.listarAtendimentos(id);
     }
 
     @PutMapping("/{id}")

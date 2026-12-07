@@ -186,6 +186,20 @@ Colaborações
 2. Prioridade
 3. StatusEmergencia
 
+## DisponibilidadePaciente
+
+Responsabilidades
+
+1. Recusar dois atendimentos do mesmo paciente no mesmo dia e horário.
+2. Recusar o início de um atendimento quando o paciente já está em outro.
+
+Colaborações
+
+1. ConsultaService
+2. EmergenciaService
+3. ProcedimentoService
+4. AtendimentoIndisponivelException
+
 ## ProcedimentoCirurgico
 
 Responsabilidades
@@ -219,7 +233,7 @@ Colaborações
 2. Quarto
 3. Paciente
 4. ProfissionalSaude
-5. QuartoSemVagaException
+5. QuartoSemVagasException
 6. AltaInvalidaException
 
 ## Quarto

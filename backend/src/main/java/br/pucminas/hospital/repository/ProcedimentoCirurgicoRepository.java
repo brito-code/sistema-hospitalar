@@ -45,4 +45,24 @@ public interface ProcedimentoCirurgicoRepository extends JpaRepository<Procedime
             """)
     List<ProcedimentoCirurgico> filtrar(@Param("profissionalId") Long profissionalId,
             @Param("pacienteId") Long pacienteId, @Param("status") StatusProcedimento status);
+
+    @Query("""
+            select case when count(p) > 0 then true else false end
+            from ProcedimentoCirurgico p
+            where p.paciente.id = :pacienteId
+              and p.dataHoraAgendada = :dataHora
+              and p.status <> br.pucminas.hospital.model.enums.StatusProcedimento.CANCELADO
+            """)
+    boolean existeConflitoDoPaciente(@Param("pacienteId") Long pacienteId,
+            @Param("dataHora") LocalDateTime dataHora);
+
+    @Query("""
+            select case when count(a) > 0 then true else false end
+            from ProcedimentoCirurgico a
+            where a.paciente.id = :pacienteId
+              and a.id <> :atendimentoId
+              and a.status = br.pucminas.hospital.model.enums.StatusProcedimento.EM_ANDAMENTO
+            """)
+    boolean existeEmAndamentoDoPaciente(@Param("pacienteId") Long pacienteId,
+            @Param("atendimentoId") Long atendimentoId);
 }

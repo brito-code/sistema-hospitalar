@@ -6,7 +6,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.function.Predicate;
 
 import br.pucminas.hospital.exception.AltaInvalidaException;
-import br.pucminas.hospital.exception.QuartoSemVagaException;
+import br.pucminas.hospital.exception.QuartoSemVagasException;
 import br.pucminas.hospital.model.enums.Modalidade;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -50,7 +50,7 @@ public class Internacao extends Atendimento {
     @Override
     protected void validarRealizacao() {
         if (!quarto.temVaga()) {
-            throw new QuartoSemVagaException(quarto.getId());
+            throw new QuartoSemVagasException(quarto.getId());
         }
     }
 

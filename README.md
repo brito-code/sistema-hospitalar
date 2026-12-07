@@ -115,6 +115,7 @@ O front-end em Vite (porta 5173) já está liberado por CORS. Para outras origen
 | `GET` | `/pacientes/{id}` | Busca um paciente | `200`, `404` |
 | `PUT` | `/pacientes/{id}` | Atualiza os dados | `200`, `400`, `404`, `409` |
 | `DELETE` | `/pacientes/{id}` | Exclui o paciente | `204`, `404`, `409` (tem atendimentos no histórico) |
+| `GET` | `/pacientes/{id}/atendimentos` | Histórico de todas as modalidades, do mais antigo para o mais recente | `200`, `404` |
 
 ```json
 {
@@ -136,6 +137,8 @@ O front-end em Vite (porta 5173) já está liberado por CORS. Para outras origen
 ```
 
 O CPF é aceito com ou sem máscara, validado pelos dígitos verificadores e guardado só com os 11 dígitos. A resposta devolve o CPF e o CEP com máscara e a idade calculada a partir da data de nascimento. Como o histórico de consultas e internações é mantido, um paciente que já teve atendimento não pode ser excluído.
+
+O mesmo paciente não pode ter dois atendimentos simultâneos: consulta, procedimento e emergência não podem ser marcados no mesmo dia e horário, nem ficar em andamento ao mesmo tempo (`409` ao agendar ou iniciar). A internação não entra nessa regra, porque o paciente internado continua sendo consultado e operado.
 
 ### Emergências
 
@@ -227,4 +230,4 @@ Toda resposta de erro da API tem o mesmo corpo:
 }
 ```
 
-`400` é dado inválido na requisição, `404` é recurso inexistente, `409` é regra de negócio ou conflito com o estado atual dos dados (CPF repetido, quarto lotado, alta inválida) e `500` é erro inesperado, sem detalhes internos na resposta.
+`400` é dado inválido na requisição, `404` é recurso inexistente, `409` é regra de negócio ou conflito com o estado atual dos dados (CPF repetido, quarto lotado, alta inválida, horário ocupado, profissional incompatível) e `500` é erro inesperado, sem detalhes internos na resposta.

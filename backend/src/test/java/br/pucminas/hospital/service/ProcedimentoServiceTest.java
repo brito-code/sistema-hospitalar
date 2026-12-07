@@ -33,6 +33,7 @@ class ProcedimentoServiceTest {
     @Mock PacienteRepository pacientes;
     @Mock ProfissionalSaudeRepository profissionais;
     @Mock DisponibilidadeProfissional disponibilidade;
+    @Mock DisponibilidadePaciente disponibilidadePaciente;
     @InjectMocks ProcedimentoService service;
 
     final LocalDateTime quando = LocalDateTime.of(2026, 6, 1, 9, 0);

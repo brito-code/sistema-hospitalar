@@ -2,6 +2,8 @@ package br.pucminas.hospital.exception;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -31,9 +33,17 @@ class GlobalExceptionHandlerTest {
     @Test
     void subclassesDeRegraDeNegocioTambemSaoConflito() {
         ResponseEntity<ErroResposta> resposta = handler
-                .regraNegocio(new QuartoSemVagaException(7L), requisicao);
+                .regraNegocio(new QuartoSemVagasException(7L), requisicao);
 
         assertEquals(HttpStatus.CONFLICT, resposta.getStatusCode());
+    }
+
+    @Test
+    void excecoesDeAtendimentoMantemOConflito() {
+        for (RegraNegocioException erro : List.of(new AtendimentoIndisponivelException("ocupado"),
+                new ProfissionalIncompativelException("incompativel"), new QuartoSemVagasException(7L))) {
+            assertEquals(HttpStatus.CONFLICT, handler.regraNegocio(erro, requisicao).getStatusCode());
+        }
     }
 
     @Test

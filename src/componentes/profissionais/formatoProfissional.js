@@ -27,6 +27,7 @@ export function formatarRegistro(valor) {
   return `${correspondencia[1]}-${correspondencia[2]} ${correspondencia[3]}`;
 }
 
+/** A API aceita apenas CRM no formato CRM-UF 00000 (ProfissionalRequest.FORMATO_CRM). */
 export function registroValido(valor) {
-  return /^(CRM|COREN)-[A-Z]{2} \d{4,7}$/.test(formatarRegistro(valor));
+  return /^CRM-[A-Z]{2} \d{4,7}$/.test(formatarRegistro(valor));
 }

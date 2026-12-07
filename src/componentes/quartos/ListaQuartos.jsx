@@ -1,15 +1,14 @@
-import { ocupacaoAtiva, rotuloSituacao } from "./formatoQuarto";
+import { rotulo, TIPOS_QUARTO } from "../../servicos/rotulos";
+import { rotuloSituacao } from "./formatoQuarto";
 import "./ListaQuartos.css";
 
 export default function ListaQuartos({
   quartos,
-  internacoes,
   carregando,
   buscaAtiva,
   aoCadastrar,
   aoEditar,
   aoDetalhar,
-  aoExcluir,
 }) {
   if (carregando) {
     return (
@@ -48,6 +47,7 @@ export default function ListaQuartos({
             <tr>
               <th scope="col" className="lista-quartos__numero">Número</th>
               <th scope="col" className="lista-quartos__andar">Andar</th>
+              <th scope="col" className="lista-quartos__andar">Tipo</th>
               <th scope="col" className="lista-quartos__capacidade">Capacidade</th>
               <th scope="col" className="lista-quartos__ocupacao">Ocupação</th>
               <th scope="col" className="lista-quartos__situacao">Status</th>
@@ -56,11 +56,12 @@ export default function ListaQuartos({
           </thead>
           <tbody>
             {quartos.map((quarto) => {
-              const ocupacao = ocupacaoAtiva(internacoes, quarto.id);
+              const ocupacao = quarto.ocupacaoAtual ?? 0;
               return (
                 <tr key={quarto.id}>
                   <td className="lista-quartos__numero">{quarto.numeroIdentificacao || "—"}</td>
                   <td className="lista-quartos__andar">{quarto.andar ?? "—"}</td>
+                  <td className="lista-quartos__andar">{rotulo(TIPOS_QUARTO, quarto.tipo)}</td>
                   <td className="lista-quartos__capacidade">{quarto.capacidadeMaxima ?? "—"}</td>
                   <td className="lista-quartos__ocupacao">
                     {ocupacao}/{quarto.capacidadeMaxima ?? "—"}
@@ -77,9 +78,6 @@ export default function ListaQuartos({
                       </button>
                       <button type="button" onClick={() => aoEditar(quarto)}>
                         Editar
-                      </button>
-                      <button type="button" className="lista-quartos__excluir" onClick={() => aoExcluir(quarto)}>
-                        Excluir
                       </button>
                     </div>
                   </td>

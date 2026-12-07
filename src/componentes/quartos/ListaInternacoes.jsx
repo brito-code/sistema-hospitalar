@@ -9,9 +9,8 @@ export default function ListaInternacoes({
   carregando,
   buscaAtiva,
   aoRegistrar,
-  aoEditar,
   aoDetalhar,
-  aoExcluir,
+  aoDarAlta,
 }) {
   if (carregando) {
     return (
@@ -75,12 +74,11 @@ export default function ListaInternacoes({
                       <button type="button" onClick={() => aoDetalhar(internacao)}>
                         Detalhar
                       </button>
-                      <button type="button" onClick={() => aoEditar(internacao)}>
-                        Editar
-                      </button>
-                      <button type="button" className="lista-internacoes__excluir" onClick={() => aoExcluir(internacao)}>
-                        Excluir
-                      </button>
+                      {internacao.dataEfetivaAlta ? null : (
+                        <button type="button" onClick={() => aoDarAlta(internacao)}>
+                          Dar alta
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

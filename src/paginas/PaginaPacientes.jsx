@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import DetalhesPaciente from "../componentes/pacientes/DetalhesPaciente";
 import FormularioPaciente from "../componentes/pacientes/FormularioPaciente";
-import { digitos } from "../componentes/pacientes/formatoPaciente";
+import { digitos, enderecoTexto } from "../componentes/pacientes/formatoPaciente";
 import ListaPacientes from "../componentes/pacientes/ListaPacientes";
+import { mensagemDeErro, pacientesApi } from "../servicos/api";
 import "./PaginaPacientes.css";
 
 export default function PaginaPacientes({
@@ -10,14 +11,16 @@ export default function PaginaPacientes({
   internacoes = [],
   quartos = [],
   pacientes = [],
-  aoDefinirPacientes,
   profissionais = [],
+  carregando = false,
+  versao = 0,
+  aoRecarregar,
 }) {
-  const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState("");
   const [modo, setModo] = useState(null);
   const [selecionado, setSelecionado] = useState(null);
   const [pendenteExclusao, setPendenteExclusao] = useState(null);
+  const [excluindo, setExcluindo] = useState(false);
   const [aviso, setAviso] = useState(null);
   const temporizadorAviso = useRef(null);
 
@@ -26,30 +29,28 @@ export default function PaginaPacientes({
   function mostrarAviso(mensagem, tipo = "sucesso") {
     setAviso({ mensagem, tipo });
     clearTimeout(temporizadorAviso.current);
-    temporizadorAviso.current = setTimeout(() => setAviso(null), 3500);
+    temporizadorAviso.current = setTimeout(() => setAviso(null), tipo === "sucesso" ? 3500 : 7000);
   }
 
-  useEffect(() => {
-    const temporizador = setTimeout(() => {
-      setCarregando(false);
-    }, 280);
-    return () => clearTimeout(temporizador);
-  }, []);
+  async function atualizarLista() {
+    try {
+      await aoRecarregar(["pacientes"]);
+    } catch (erro) {
+      mostrarAviso(`Operação gravada, mas a lista não foi atualizada: ${mensagemDeErro(erro)}`, "exclusao");
+    }
+  }
 
   const filtrados = useMemo(() => {
     const termo = busca.trim().toLowerCase();
     if (!termo) return pacientes;
     const termoDigitos = digitos(termo);
     return pacientes.filter((paciente) => {
-      const texto = [paciente.nome, paciente.cpf, paciente.email, paciente.telefone, paciente.endereco]
+      const texto = [paciente.nome, paciente.cpf, paciente.email, paciente.telefone, enderecoTexto(paciente.endereco)]
         .join(" ")
         .toLowerCase();
       if (texto.includes(termo)) return true;
       if (!termoDigitos) return false;
-      return (
-        digitos(paciente.cpf).includes(termoDigitos) ||
-        digitos(paciente.telefone).includes(termoDigitos)
-      );
+      return digitos(paciente.cpf).includes(termoDigitos) || digitos(paciente.telefone).includes(termoDigitos);
     });
   }, [busca, pacientes]);
 
@@ -75,30 +76,33 @@ export default function PaginaPacientes({
     setSelecionado(null);
   }
 
-  function salvar(dados) {
+  async function salvar(dados) {
+    // Se a API recusar, o erro sobe para o formulário, que o exibe sem fechar.
     if (modo === "editar" && selecionado) {
-      aoDefinirPacientes((lista) =>
-        lista.map((paciente) =>
-          paciente.id === selecionado.id ? { ...paciente, ...dados } : paciente,
-        ),
-      );
+      await pacientesApi.atualizar(selecionado.id, dados);
       mostrarAviso("Paciente atualizado.");
     } else {
-      aoDefinirPacientes((lista) => {
-        const proximoId = lista.reduce((maior, paciente) => Math.max(maior, Number(paciente.id) || 0), 0) + 1;
-        return [...lista, { id: proximoId, ...dados }];
-      });
+      await pacientesApi.cadastrar(dados);
       mostrarAviso("Paciente cadastrado.");
     }
     fecharPainel();
+    await atualizarLista();
   }
 
-  function confirmarExclusao() {
+  async function confirmarExclusao() {
     if (!pendenteExclusao) return;
-    aoDefinirPacientes((lista) => lista.filter((paciente) => paciente.id !== pendenteExclusao.id));
-    mostrarAviso(`${pendenteExclusao.nome} saiu da lista.`, "exclusao");
-    if (selecionado?.id === pendenteExclusao.id) fecharPainel();
-    setPendenteExclusao(null);
+    setExcluindo(true);
+    try {
+      await pacientesApi.remover(pendenteExclusao.id);
+      mostrarAviso(`${pendenteExclusao.nome} saiu da lista.`, "exclusao");
+      if (selecionado?.id === pendenteExclusao.id) fecharPainel();
+      await atualizarLista();
+    } catch (erro) {
+      mostrarAviso(`Não foi possível excluir: ${mensagemDeErro(erro)}`, "exclusao");
+    } finally {
+      setPendenteExclusao(null);
+      setExcluindo(false);
+    }
   }
 
   return (
@@ -110,7 +114,7 @@ export default function PaginaPacientes({
             id="busca-paciente"
             type="search"
             value={busca}
-            placeholder="Nome, CPF, telefone ou e-mail"
+            placeholder="Nome, CPF, telefone, e-mail ou endereço"
             onChange={(evento) => setBusca(evento.target.value)}
           />
         </label>
@@ -162,6 +166,7 @@ export default function PaginaPacientes({
           internacoes={internacoes}
           profissionais={profissionais}
           quartos={quartos}
+          versao={versao}
           aoFechar={fecharPainel}
           aoEditar={abrirEdicao}
         />
@@ -172,15 +177,20 @@ export default function PaginaPacientes({
           <div className="pagina-pacientes__confirma-caixa">
             <h2 id="confirma-exclusao">Excluir paciente</h2>
             <p>
-              Confirma a exclusão de <strong>{pendenteExclusao.nome}</strong>? O registro sai da
-              lista e a exclusão permanece salva.
+              Confirma a exclusão de <strong>{pendenteExclusao.nome}</strong>? Pacientes com atendimentos
+              registrados não podem ser excluídos.
             </p>
             <div className="pagina-pacientes__confirma-acoes">
-              <button type="button" onClick={() => setPendenteExclusao(null)}>
+              <button type="button" onClick={() => setPendenteExclusao(null)} disabled={excluindo}>
                 Cancelar
               </button>
-              <button type="button" className="pagina-pacientes__excluir" onClick={confirmarExclusao}>
-                Excluir
+              <button
+                type="button"
+                className="pagina-pacientes__excluir"
+                onClick={confirmarExclusao}
+                disabled={excluindo}
+              >
+                {excluindo ? "Excluindo..." : "Excluir"}
               </button>
             </div>
           </div>

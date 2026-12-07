@@ -1,9 +1,13 @@
 import { useEffect } from "react";
-import { ocupacaoAtiva, rotuloSituacao } from "./formatoQuarto";
+import { rotulo, TIPOS_QUARTO } from "../../servicos/rotulos";
+import { formatarData, nomePorId, rotuloSituacao } from "./formatoQuarto";
 import "./painelLeitos.css";
 
-export default function DetalhesQuarto({ quarto, internacoes, aoFechar, aoEditar }) {
-  const ocupacao = ocupacaoAtiva(internacoes, quarto.id);
+export default function DetalhesQuarto({ quarto, internacoes, pacientes, aoFechar, aoEditar }) {
+  const ocupacao = quarto.ocupacaoAtual ?? 0;
+  const historico = (internacoes ?? [])
+    .filter((internacao) => String(internacao.quartoId) === String(quarto.id))
+    .sort((a, b) => String(b.dataEntrada).localeCompare(String(a.dataEntrada)));
 
   useEffect(() => {
     function fecharComEsc(evento) {
@@ -39,6 +43,10 @@ export default function DetalhesQuarto({ quarto, internacoes, aoFechar, aoEditar
             <dd>{quarto.andar ?? "—"}</dd>
           </div>
           <div>
+            <dt>Tipo</dt>
+            <dd>{rotulo(TIPOS_QUARTO, quarto.tipo)}</dd>
+          </div>
+          <div>
             <dt>Capacidade</dt>
             <dd>{quarto.capacidadeMaxima ?? "—"}</dd>
           </div>
@@ -48,9 +56,27 @@ export default function DetalhesQuarto({ quarto, internacoes, aoFechar, aoEditar
               {ocupacao}/{quarto.capacidadeMaxima ?? "—"}
             </dd>
           </div>
-          <div className="detalhes-quarto__largo">
+          <div>
             <dt>Status</dt>
             <dd>{rotuloSituacao(quarto.situacao)}</dd>
+          </div>
+          <div className="detalhes-quarto__largo">
+            <dt>Histórico de internações</dt>
+            <dd>
+              {historico.length === 0 ? (
+                "Nenhuma internação neste quarto."
+              ) : (
+                <ul className="detalhes-quarto__historico">
+                  {historico.map((internacao) => (
+                    <li key={internacao.id}>
+                      {nomePorId(pacientes, internacao.pacienteId) || "Paciente"} · entrada{" "}
+                      {formatarData(internacao.dataEntrada)} · saída{" "}
+                      {internacao.dataEfetivaAlta ? formatarData(internacao.dataEfetivaAlta) : "em aberto"}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </dd>
           </div>
         </dl>
         <div className="detalhes-quarto__acoes">

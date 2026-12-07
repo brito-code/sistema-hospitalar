@@ -1,24 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import DetalhesConsulta from "../componentes/consultas/DetalhesConsulta";
 import FormularioConsulta from "../componentes/consultas/FormularioConsulta";
-import { nomePorId, SITUACOES_CONSULTA, TIPOS_ATENDIMENTO } from "../componentes/consultas/formatoConsulta";
+import { nomePorId } from "../componentes/consultas/formatoConsulta";
 import ListaConsultas from "../componentes/consultas/ListaConsultas";
+import { consultasApi, mensagemDeErro } from "../servicos/api";
+import { ESPECIALIDADES, rotulo, STATUS_CONSULTA, TIPOS_CONSULTA } from "../servicos/rotulos";
 import "./PaginaConsultas.css";
 
 export default function PaginaConsultas({
   consultas = [],
-  aoDefinirConsultas,
   pacientes = [],
   profissionais = [],
+  carregando = false,
+  versao = 0,
+  aoRecarregar,
 }) {
-  const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState("");
   const [filtroTipo, setFiltroTipo] = useState("");
-  const [filtroSituacao, setFiltroSituacao] = useState("");
+  const [filtroStatus, setFiltroStatus] = useState("");
   const [filtroProfissional, setFiltroProfissional] = useState("");
+  const [filtradasApi, setFiltradasApi] = useState({ chave: "", lista: [], erro: "" });
   const [modo, setModo] = useState(null);
   const [selecionado, setSelecionado] = useState(null);
-  const [pendenteExclusao, setPendenteExclusao] = useState(null);
+  const [pendenteCancelamento, setPendenteCancelamento] = useState(null);
+  const [cancelando, setCancelando] = useState(false);
   const [aviso, setAviso] = useState(null);
   const temporizadorAviso = useRef(null);
 
@@ -27,29 +32,42 @@ export default function PaginaConsultas({
   function mostrarAviso(mensagem, tipo = "sucesso") {
     setAviso({ mensagem, tipo });
     clearTimeout(temporizadorAviso.current);
-    temporizadorAviso.current = setTimeout(() => setAviso(null), 3500);
+    temporizadorAviso.current = setTimeout(() => setAviso(null), tipo === "sucesso" ? 3500 : 7000);
   }
 
-  useEffect(() => {
-    const temporizador = setTimeout(() => {
-      setCarregando(false);
-    }, 280);
-    return () => clearTimeout(temporizador);
-  }, []);
+  /*
+   * Profissional e status são filtrados no servidor, pela consulta genérica
+   * (GET /consultas?profissionalId=&status=). Tipo e texto livre são filtrados aqui.
+   */
+  const filtroServidor = Boolean(filtroProfissional || filtroStatus);
+  const chaveFiltro = `${filtroProfissional}|${filtroStatus}|${versao}`;
 
+  useEffect(() => {
+    if (!filtroServidor) return undefined;
+    let ativo = true;
+    consultasApi
+      .listar({ profissionalId: filtroProfissional, status: filtroStatus })
+      .then((lista) => ativo && setFiltradasApi({ chave: chaveFiltro, lista, erro: "" }))
+      .catch((erro) => ativo && setFiltradasApi({ chave: chaveFiltro, lista: [], erro: mensagemDeErro(erro) }));
+    return () => {
+      ativo = false;
+    };
+  }, [chaveFiltro, filtroProfissional, filtroServidor, filtroStatus]);
+
+  const buscandoFiltro = filtroServidor && filtradasApi.chave !== chaveFiltro;
+  const erroFiltro = filtroServidor && !buscandoFiltro ? filtradasApi.erro : "";
   const filtradas = useMemo(() => {
+    const base = filtroServidor ? (buscandoFiltro ? [] : filtradasApi.lista) : consultas;
     const termo = busca.trim().toLowerCase();
-    return consultas.filter((consulta) => {
+    return base.filter((consulta) => {
       if (filtroTipo && consulta.tipo !== filtroTipo) return false;
-      if (filtroSituacao && consulta.situacao !== filtroSituacao) return false;
-      if (filtroProfissional && String(consulta.profissionalId) !== filtroProfissional) return false;
       if (!termo) return true;
       const texto = [
         nomePorId(pacientes, consulta.pacienteId),
         nomePorId(profissionais, consulta.profissionalId),
-        consulta.tipo,
-        consulta.especialidade,
-        consulta.situacao,
+        rotulo(TIPOS_CONSULTA, consulta.tipo),
+        rotulo(ESPECIALIDADES, consulta.especialidade),
+        rotulo(STATUS_CONSULTA, consulta.status),
         consulta.motivo,
         consulta.observacoesMedicas,
         consulta.data,
@@ -59,58 +77,68 @@ export default function PaginaConsultas({
         .toLowerCase();
       return texto.includes(termo);
     });
-  }, [busca, consultas, filtroProfissional, filtroSituacao, filtroTipo, pacientes, profissionais]);
-
-  function abrirAgendamento() {
-    setSelecionado(null);
-    setModo("criar");
-    setPendenteExclusao(null);
-  }
-
-  function abrirEdicao(consulta) {
-    setSelecionado(consulta);
-    setModo("editar");
-    setPendenteExclusao(null);
-  }
-
-  function abrirDetalhes(consulta) {
-    setSelecionado(consulta);
-    setModo("detalhar");
-  }
+  }, [buscandoFiltro, busca, consultas, filtradasApi.lista, filtroServidor, filtroTipo, pacientes, profissionais]);
 
   function fecharPainel() {
     setModo(null);
     setSelecionado(null);
   }
 
-  function salvar(dados) {
-    if (modo === "editar" && selecionado) {
-      aoDefinirConsultas((lista) =>
-        lista.map((consulta) => (consulta.id === selecionado.id ? { ...consulta, ...dados } : consulta)),
-      );
-      mostrarAviso(dados.tipo === "Internação" ? "Internação atualizada." : "Consulta atualizada.");
-    } else {
-      aoDefinirConsultas((lista) => {
-        const proximoId = lista.reduce((maior, consulta) => Math.max(maior, Number(consulta.id) || 0), 0) + 1;
-        return [...lista, { id: proximoId, ...dados }];
-      });
-      mostrarAviso(dados.tipo === "Internação" ? "Internação registrada." : "Consulta agendada.");
+  async function atualizarLista() {
+    try {
+      await aoRecarregar(["consultas"]);
+    } catch (erro) {
+      mostrarAviso(`Operação gravada, mas a agenda não foi atualizada: ${mensagemDeErro(erro)}`, "exclusao");
     }
+  }
+
+  async function agendar(dados) {
+    // Conflito de horário e especialidade incompatível voltam da API e aparecem no formulário.
+    await consultasApi.agendar(dados);
+    mostrarAviso("Consulta agendada.");
     fecharPainel();
+    await atualizarLista();
   }
 
-  function confirmarExclusao() {
-    if (!pendenteExclusao) return;
-    const paciente = nomePorId(pacientes, pendenteExclusao.pacienteId) || "A consulta";
-    aoDefinirConsultas((lista) => lista.filter((consulta) => consulta.id !== pendenteExclusao.id));
-    mostrarAviso(`${paciente} saiu da agenda.`, "exclusao");
-    if (selecionado?.id === pendenteExclusao.id) fecharPainel();
-    setPendenteExclusao(null);
+  const MENSAGENS = {
+    confirmar: "Consulta confirmada.",
+    iniciar: "Atendimento iniciado.",
+    concluir: "Consulta concluída.",
+    naoCompareceu: "Não comparecimento registrado.",
+    cancelar: "Consulta cancelada.",
+    reagendar: "Consulta reagendada. A original ficou cancelada no histórico.",
+  };
+
+  async function executarAcao(acao, consulta, extra = {}) {
+    let resultado;
+    if (acao === "concluir") resultado = await consultasApi.concluir(consulta.id, extra.observacoes);
+    else if (acao === "reagendar") resultado = await consultasApi.reagendar(consulta.id, extra);
+    else resultado = await consultasApi[acao](consulta.id);
+    mostrarAviso(MENSAGENS[acao]);
+    setSelecionado(resultado);
+    await atualizarLista();
+    return resultado;
   }
 
-  const filtrosAtivos = Boolean(busca.trim() || filtroTipo || filtroSituacao || filtroProfissional);
+  async function confirmarCancelamento() {
+    if (!pendenteCancelamento) return;
+    setCancelando(true);
+    try {
+      await consultasApi.cancelar(pendenteCancelamento.id);
+      mostrarAviso(`Consulta de ${nomePorId(pacientes, pendenteCancelamento.pacienteId) || "paciente"} cancelada.`, "exclusao");
+      await atualizarLista();
+    } catch (erro) {
+      mostrarAviso(`Não foi possível cancelar: ${mensagemDeErro(erro)}`, "exclusao");
+    } finally {
+      setPendenteCancelamento(null);
+      setCancelando(false);
+    }
+  }
+
+  const filtrosAtivos = Boolean(busca.trim() || filtroTipo || filtroStatus || filtroProfissional);
   const quantidade = filtrosAtivos ? filtradas.length : consultas.length;
   const rotuloQuantidade = quantidade === 1 ? "1 consulta" : `${quantidade} consultas`;
+  const carregandoLista = carregando || buscandoFiltro;
 
   return (
     <section className="pagina-consultas">
@@ -129,20 +157,20 @@ export default function PaginaConsultas({
           <span>Tipo</span>
           <select id="filtro-tipo" value={filtroTipo} onChange={(evento) => setFiltroTipo(evento.target.value)}>
             <option value="">Todos</option>
-            {TIPOS_ATENDIMENTO.map((tipo) => (
-              <option key={tipo} value={tipo}>
-                {tipo}
+            {Object.entries(TIPOS_CONSULTA).map(([valor, texto]) => (
+              <option key={valor} value={valor}>
+                {texto}
               </option>
             ))}
           </select>
         </label>
         <label className="pagina-consultas__filtro" htmlFor="filtro-situacao">
           <span>Status</span>
-          <select id="filtro-situacao" value={filtroSituacao} onChange={(evento) => setFiltroSituacao(evento.target.value)}>
+          <select id="filtro-situacao" value={filtroStatus} onChange={(evento) => setFiltroStatus(evento.target.value)}>
             <option value="">Todos</option>
-            {SITUACOES_CONSULTA.map((situacao) => (
-              <option key={situacao} value={situacao}>
-                {situacao}
+            {Object.entries(STATUS_CONSULTA).map(([valor, texto]) => (
+              <option key={valor} value={valor}>
+                {texto}
               </option>
             ))}
           </select>
@@ -162,9 +190,9 @@ export default function PaginaConsultas({
             ))}
           </select>
         </label>
-        <p className="pagina-consultas__contagem">{carregando ? "Carregando..." : rotuloQuantidade}</p>
-        <button type="button" className="pagina-consultas__novo" onClick={abrirAgendamento}>
-          Agendar atendimento
+        <p className="pagina-consultas__contagem">{carregandoLista ? "Carregando..." : rotuloQuantidade}</p>
+        <button type="button" className="pagina-consultas__novo" onClick={() => setModo("criar")}>
+          Agendar consulta
         </button>
       </div>
 
@@ -181,14 +209,17 @@ export default function PaginaConsultas({
         </p>
       ) : null}
 
-      {modo === "criar" || modo === "editar" ? (
+      {erroFiltro ? (
+        <p className="erro-api" role="alert">
+          Não foi possível aplicar o filtro: {erroFiltro}
+        </p>
+      ) : null}
+
+      {modo === "criar" ? (
         <FormularioConsulta
-          key={selecionado?.id ?? "nova"}
-          consulta={modo === "editar" ? selecionado : null}
-          consultas={consultas}
           pacientes={pacientes}
           profissionais={profissionais}
-          aoSalvar={salvar}
+          aoSalvar={agendar}
           aoCancelar={fecharPainel}
         />
       ) : null}
@@ -197,39 +228,47 @@ export default function PaginaConsultas({
         consultas={filtradas}
         pacientes={pacientes}
         profissionais={profissionais}
-        carregando={carregando}
+        carregando={carregandoLista}
         buscaAtiva={filtrosAtivos}
-        aoAgendar={abrirAgendamento}
-        aoEditar={abrirEdicao}
-        aoDetalhar={abrirDetalhes}
-        aoExcluir={setPendenteExclusao}
+        aoAgendar={() => setModo("criar")}
+        aoDetalhar={(consulta) => {
+          setSelecionado(consulta);
+          setModo("detalhar");
+        }}
+        aoCancelar={setPendenteCancelamento}
       />
 
       {modo === "detalhar" && selecionado ? (
         <DetalhesConsulta
+          key={selecionado.id}
           consulta={selecionado}
           pacientes={pacientes}
           profissionais={profissionais}
           aoFechar={fecharPainel}
-          aoEditar={abrirEdicao}
+          aoExecutar={executarAcao}
         />
       ) : null}
 
-      {pendenteExclusao ? (
-        <div className="pagina-consultas__confirma" role="alertdialog" aria-labelledby="confirma-exclusao-consulta">
+      {pendenteCancelamento ? (
+        <div className="pagina-consultas__confirma" role="alertdialog" aria-labelledby="confirma-cancelar-consulta">
           <div className="pagina-consultas__confirma-caixa">
-            <h2 id="confirma-exclusao-consulta">Excluir consulta</h2>
+            <h2 id="confirma-cancelar-consulta">Cancelar consulta</h2>
             <p>
-              Confirma a exclusão da consulta de{" "}
-              <strong>{nomePorId(pacientes, pendenteExclusao.pacienteId) || "paciente"}</strong>? O horário sai da
-              agenda e a exclusão permanece salva.
+              Confirma o cancelamento da consulta de{" "}
+              <strong>{nomePorId(pacientes, pendenteCancelamento.pacienteId) || "paciente"}</strong>? Ela continua no
+              histórico com status cancelada.
             </p>
             <div className="pagina-consultas__confirma-acoes">
-              <button type="button" onClick={() => setPendenteExclusao(null)}>
-                Cancelar
+              <button type="button" onClick={() => setPendenteCancelamento(null)} disabled={cancelando}>
+                Voltar
               </button>
-              <button type="button" className="pagina-consultas__excluir" onClick={confirmarExclusao}>
-                Excluir
+              <button
+                type="button"
+                className="pagina-consultas__excluir"
+                onClick={confirmarCancelamento}
+                disabled={cancelando}
+              >
+                {cancelando ? "Cancelando..." : "Cancelar consulta"}
               </button>
             </div>
           </div>

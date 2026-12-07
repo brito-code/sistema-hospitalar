@@ -1,16 +1,28 @@
-import { useEffect, useMemo } from "react";
-import { formatarData } from "./formatoPaciente";
+import { useEffect, useMemo, useState } from "react";
+import { mensagemDeErro, pacientesApi } from "../../servicos/api";
+import { MODALIDADES, rotulo, rotuloSituacaoAtendimento } from "../../servicos/rotulos";
+import { enderecoTexto, formatarData } from "./formatoPaciente";
 import "./DetalhesPaciente.css";
 
+/**
+ * Prontuário do paciente. O histórico vem de GET /pacientes/{id}/atendimentos (todas as modalidades);
+ * consultas e internações são completadas com os dados já carregados (motivo, quarto, alta).
+ */
 export default function DetalhesPaciente({
   paciente,
   consultas,
   internacoes,
   profissionais,
   quartos,
+  versao,
   aoFechar,
   aoEditar,
 }) {
+  const [atendimentos, setAtendimentos] = useState([]);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
+
   useEffect(() => {
     function fecharComEsc(evento) {
       if (evento.key === "Escape") aoFechar();
@@ -19,40 +31,35 @@ export default function DetalhesPaciente({
     return () => document.removeEventListener("keydown", fecharComEsc);
   }, [aoFechar]);
 
-  const eventos = useMemo(() => {
-    const listaConsultas = Array.isArray(consultas) ? consultas : [];
-    const listaInternacoes = Array.isArray(internacoes) ? internacoes : [];
+  useEffect(() => {
+    let ativo = true;
+    pacientesApi
+      .atendimentos(paciente.id)
+      .then((lista) => {
+        if (!ativo) return;
+        setAtendimentos(lista);
+        setErro("");
+      })
+      .catch((falha) => ativo && setErro(mensagemDeErro(falha)))
+      .finally(() => ativo && setCarregando(false));
+    return () => {
+      ativo = false;
+    };
+  }, [paciente.id, tentativa, versao]);
 
-    const linhaConsultas = listaConsultas
-      .filter((consulta) => consulta.pacienteId === paciente.id)
-      .map((consulta) => ({
-        id: `consulta-${consulta.id}`,
-        tipo: consulta.tipo === "Internação" ? "Internação" : "Consulta",
-        data: consulta.data,
-        horario: consulta.horario,
-        titulo: consulta.motivo || "Consulta sem motivo informado",
-        detalhe: consulta.observacoesMedicas || "Sem observações médicas.",
-        complemento: nomeDe(profissionais, consulta.profissionalId),
-      }));
+  function tentarDeNovo() {
+    setCarregando(true);
+    setErro("");
+    setTentativa((atual) => atual + 1);
+  }
 
-    const linhaInternacoes = listaInternacoes
-      .filter((internacao) => internacao.pacienteId === paciente.id)
-      .map((internacao) => ({
-        id: `internacao-${internacao.id}`,
-        tipo: "Internação",
-        data: internacao.dataEntrada,
-        horario: "",
-        titulo: `Quarto ${numeroDe(quartos, internacao.quartoId)}`,
-        detalhe: internacao.observacoes || "Sem observações.",
-        complemento: `${nomeDe(profissionais, internacao.profissionalId)} · alta prevista ${formatarData(internacao.dataPrevistaAlta)} · alta efetiva ${internacao.dataEfetivaAlta ? formatarData(internacao.dataEfetivaAlta) : "em aberto"}`,
-      }));
-
-    return [...linhaConsultas, ...linhaInternacoes].sort((a, b) => {
-      const porData = String(b.data).localeCompare(String(a.data));
-      if (porData !== 0) return porData;
-      return String(b.horario).localeCompare(String(a.horario));
-    });
-  }, [consultas, internacoes, paciente.id, profissionais, quartos]);
+  const eventos = useMemo(
+    () =>
+      atendimentos
+        .map((atendimento) => descreverAtendimento(atendimento, { consultas, internacoes, profissionais, quartos }))
+        .sort((a, b) => `${b.data}${b.horario}`.localeCompare(`${a.data}${a.horario}`)),
+    [atendimentos, consultas, internacoes, profissionais, quartos],
+  );
 
   function fecharSeFundo(evento) {
     if (evento.target === evento.currentTarget) aoFechar();
@@ -84,7 +91,10 @@ export default function DetalhesPaciente({
           </div>
           <div>
             <dt>Nascimento</dt>
-            <dd>{formatarData(paciente.dataNascimento)}</dd>
+            <dd>
+              {formatarData(paciente.dataNascimento)}
+              {paciente.idade !== null && paciente.idade !== undefined ? ` · ${paciente.idade} anos` : ""}
+            </dd>
           </div>
           <div>
             <dt>Telefone</dt>
@@ -96,16 +106,23 @@ export default function DetalhesPaciente({
           </div>
           <div className="detalhes-paciente__largo">
             <dt>Endereço</dt>
-            <dd>{paciente.endereco || "—"}</dd>
+            <dd>{enderecoTexto(paciente.endereco) || "—"}</dd>
           </div>
         </dl>
 
-        <section className="detalhes-paciente__historico" aria-label="Histórico médico">
-          <h3>Histórico de consultas e internações</h3>
-          {eventos.length === 0 ? (
-            <p className="detalhes-paciente__vazio">
-              Este paciente ainda não possui consultas ou internações registradas.
-            </p>
+        <section className="detalhes-paciente__historico" aria-label="Histórico médico" aria-busy={carregando}>
+          <h3>Histórico de atendimentos</h3>
+          {carregando ? (
+            <p className="detalhes-paciente__vazio">Carregando histórico...</p>
+          ) : erro ? (
+            <div className="erro-api" role="alert">
+              <p>{erro}</p>
+              <button type="button" onClick={tentarDeNovo}>
+                Tentar novamente
+              </button>
+            </div>
+          ) : eventos.length === 0 ? (
+            <p className="detalhes-paciente__vazio">Este paciente ainda não possui atendimentos registrados.</p>
           ) : (
             <ol className="detalhes-paciente__linha">
               {eventos.map((evento) => (
@@ -114,6 +131,7 @@ export default function DetalhesPaciente({
                   <strong>
                     {formatarData(evento.data)}
                     {evento.horario ? ` · ${evento.horario}` : ""}
+                    {` · ${evento.situacao}`}
                   </strong>
                   <p>{evento.titulo}</p>
                   <p>{evento.complemento}</p>
@@ -132,6 +150,40 @@ export default function DetalhesPaciente({
       </div>
     </div>
   );
+}
+
+function descreverAtendimento(atendimento, { consultas, internacoes, profissionais, quartos }) {
+  const profissional = nomeDe(profissionais, atendimento.profissionalId);
+  const base = {
+    id: `${atendimento.modalidade}-${atendimento.id}`,
+    tipo: rotulo(MODALIDADES, atendimento.modalidade),
+    data: atendimento.data,
+    horario: atendimento.horario,
+    situacao: rotuloSituacaoAtendimento(atendimento.situacao),
+    titulo: rotulo(MODALIDADES, atendimento.modalidade),
+    complemento: profissional,
+    detalhe: atendimento.observacoes || "Sem observações.",
+  };
+
+  if (atendimento.modalidade === "CONSULTA") {
+    const consulta = (consultas ?? []).find((item) => item.id === atendimento.id);
+    return { ...base, titulo: consulta?.motivo || "Consulta" };
+  }
+
+  if (atendimento.modalidade === "INTERNACAO") {
+    const internacao = (internacoes ?? []).find((item) => item.id === atendimento.id);
+    if (!internacao) return base;
+    return {
+      ...base,
+      horario: "",
+      titulo: `Quarto ${numeroDe(quartos, internacao.quartoId)}`,
+      complemento: `${profissional} · entrada ${formatarData(internacao.dataEntrada)} · saída ${
+        internacao.dataEfetivaAlta ? formatarData(internacao.dataEfetivaAlta) : "em aberto"
+      }`,
+    };
+  }
+
+  return base;
 }
 
 function nomeDe(profissionais, id) {

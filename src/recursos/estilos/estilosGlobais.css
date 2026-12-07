@@ -110,3 +110,51 @@ p {
     padding: 16px;
   }
 }
+
+/* ---- Integração com a API: estados de erro e envio ---- */
+.aplicacao__erro {
+  align-items: center;
+  background: var(--perigo-suave);
+  border: 1px solid #f1c4c4;
+  border-radius: 10px;
+  color: var(--perigo);
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+}
+
+.aplicacao__erro p {
+  font-size: 0.9rem;
+}
+
+.aplicacao__erro button,
+.erro-api button {
+  background: var(--superficie);
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  color: inherit;
+  flex-shrink: 0;
+  font-weight: 600;
+  padding: 6px 12px;
+}
+
+.erro-api {
+  background: var(--perigo-suave);
+  border-radius: 10px;
+  color: var(--perigo);
+  font-size: 0.9rem;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+}
+
+.estado-api {
+  color: var(--texto-suave);
+  font-size: 0.9rem;
+}
+
+button:disabled {
+  cursor: progress;
+  opacity: 0.65;
+}

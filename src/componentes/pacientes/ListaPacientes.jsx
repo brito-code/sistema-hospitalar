@@ -1,4 +1,4 @@
-import { formatarData } from "./formatoPaciente";
+import { enderecoTexto, formatarData } from "./formatoPaciente";
 import "./ListaPacientes.css";
 
 export default function ListaPacientes({
@@ -62,7 +62,7 @@ export default function ListaPacientes({
                 <td>{formatarData(paciente.dataNascimento)}</td>
                 <td className="lista-pacientes__telefone">{paciente.telefone || "—"}</td>
                 <td>{paciente.email || "—"}</td>
-                <td className="lista-pacientes__endereco">{paciente.endereco || "—"}</td>
+                <td className="lista-pacientes__endereco">{enderecoTexto(paciente.endereco) || "—"}</td>
                 <td className="lista-pacientes__operacoes">
                   <div className="lista-pacientes__acoes">
                     <button type="button" onClick={() => aoDetalhar(paciente)}>

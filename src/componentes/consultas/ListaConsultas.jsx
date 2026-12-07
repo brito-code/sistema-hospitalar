@@ -1,4 +1,5 @@
-import { formatarData, nomePorId } from "./formatoConsulta";
+import { ACOES_CONSULTA, ESPECIALIDADES, rotulo, STATUS_CONSULTA, TIPOS_CONSULTA } from "../../servicos/rotulos";
+import { classeStatus, formatarData, nomePorId } from "./formatoConsulta";
 import "./ListaConsultas.css";
 
 export default function ListaConsultas({
@@ -8,9 +9,8 @@ export default function ListaConsultas({
   carregando,
   buscaAtiva,
   aoAgendar,
-  aoEditar,
   aoDetalhar,
-  aoExcluir,
+  aoCancelar,
 }) {
   if (carregando) {
     return (
@@ -60,15 +60,15 @@ export default function ListaConsultas({
           <tbody>
             {consultas.map((consulta) => (
               <tr key={consulta.id}>
-                <td className="lista-consultas__tipo">{consulta.tipo || "Consulta"}</td>
+                <td className="lista-consultas__tipo">{rotulo(TIPOS_CONSULTA, consulta.tipo)}</td>
                 <td className="lista-consultas__quando">{formatarData(consulta.data)}</td>
                 <td className="lista-consultas__quando">{consulta.horario || "—"}</td>
                 <td className="lista-consultas__pessoa">{nomePorId(pacientes, consulta.pacienteId) || "—"}</td>
                 <td className="lista-consultas__pessoa">{nomePorId(profissionais, consulta.profissionalId) || "—"}</td>
-                <td className="lista-consultas__especialidade">{consulta.especialidade || "—"}</td>
+                <td className="lista-consultas__especialidade">{rotulo(ESPECIALIDADES, consulta.especialidade)}</td>
                 <td className="lista-consultas__situacao">
-                  <span className={`lista-consultas__selo lista-consultas__selo--${classeSituacao(consulta.situacao)}`}>
-                    {consulta.situacao || "—"}
+                  <span className={`lista-consultas__selo lista-consultas__selo--${classeStatus(consulta.status)}`}>
+                    {rotulo(STATUS_CONSULTA, consulta.status)}
                   </span>
                 </td>
                 <td className="lista-consultas__operacoes">
@@ -76,12 +76,11 @@ export default function ListaConsultas({
                     <button type="button" onClick={() => aoDetalhar(consulta)}>
                       Detalhar
                     </button>
-                    <button type="button" onClick={() => aoEditar(consulta)}>
-                      Editar
-                    </button>
-                    <button type="button" className="lista-consultas__excluir" onClick={() => aoExcluir(consulta)}>
-                      Excluir
-                    </button>
+                    {(ACOES_CONSULTA[consulta.status] ?? []).includes("cancelar") ? (
+                      <button type="button" className="lista-consultas__excluir" onClick={() => aoCancelar(consulta)}>
+                        Cancelar
+                      </button>
+                    ) : null}
                   </div>
                 </td>
               </tr>
@@ -93,8 +92,3 @@ export default function ListaConsultas({
   );
 }
 
-function classeSituacao(situacao) {
-  if (situacao === "Realizada") return "realizada";
-  if (situacao === "Cancelada") return "cancelada";
-  return "agendada";
-}

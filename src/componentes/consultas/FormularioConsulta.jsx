@@ -1,43 +1,28 @@
 import { useEffect, useState } from "react";
-import { horarioConflitante, SITUACOES_CONSULTA, TIPOS_ATENDIMENTO } from "./formatoConsulta";
+import { mensagemDeErro } from "../../servicos/api";
+import { ESPECIALIDADES, rotuloAtuacao, TIPOS_CONSULTA } from "../../servicos/rotulos";
 import "./FormularioConsulta.css";
 
 const FORMULARIO_VAZIO = {
-  tipo: "Consulta",
+  tipo: "ROTINA",
   pacienteId: "",
   profissionalId: "",
   data: "",
   horario: "",
   especialidade: "",
-  situacao: "Agendada",
   motivo: "",
   observacoesMedicas: "",
 };
 
-export default function FormularioConsulta({
-  consulta,
-  consultas,
-  pacientes,
-  profissionais,
-  aoSalvar,
-  aoCancelar,
-}) {
-  const [dados, setDados] = useState(() =>
-    consulta
-      ? {
-          tipo: consulta.tipo === "Internação" ? "Internação" : "Consulta",
-          pacienteId: String(consulta.pacienteId ?? ""),
-          profissionalId: String(consulta.profissionalId ?? ""),
-          data: consulta.data ?? "",
-          horario: consulta.horario ?? "",
-          especialidade: consulta.especialidade ?? "",
-          situacao: consulta.situacao ?? "Agendada",
-          motivo: consulta.motivo ?? "",
-          observacoesMedicas: consulta.observacoesMedicas ?? "",
-        }
-      : FORMULARIO_VAZIO,
-  );
+/**
+ * Agendamento de consulta (POST /consultas). Conflito de horário do profissional ou do paciente
+ * e especialidade incompatível são verificados pela API e aparecem aqui como erro.
+ */
+export default function FormularioConsulta({ pacientes, profissionais, aoSalvar, aoCancelar }) {
+  const [dados, setDados] = useState(FORMULARIO_VAZIO);
   const [erros, setErros] = useState({});
+  const [enviando, setEnviando] = useState(false);
+  const [erroEnvio, setErroEnvio] = useState("");
 
   useEffect(() => {
     function fecharComEsc(evento) {
@@ -52,63 +37,63 @@ export default function FormularioConsulta({
       const proximo = { ...atual, [campo]: valor };
       if (campo === "profissionalId") {
         const profissional = profissionais.find((item) => String(item.id) === valor);
-        if (profissional?.especialidade) proximo.especialidade = profissional.especialidade;
+        if (profissional?.tipo === "ESPECIALISTA") {
+          proximo.tipo = "ESPECIALIZADA";
+          proximo.especialidade = profissional.especialidade;
+        }
       }
       return proximo;
     });
-    setErros((atual) => ({ ...atual, [campo]: undefined, horario: campo === "horario" ? undefined : atual.horario }));
+    setErros((atual) => ({ ...atual, [campo]: undefined }));
   }
 
   function validar() {
     const encontrados = {};
-    if (!TIPOS_ATENDIMENTO.includes(dados.tipo)) encontrados.tipo = "Selecione se é consulta ou internação.";
+    if (!TIPOS_CONSULTA[dados.tipo]) encontrados.tipo = "Selecione o tipo da consulta.";
     if (!dados.pacienteId) encontrados.pacienteId = "Selecione o paciente.";
     if (!dados.profissionalId) encontrados.profissionalId = "Selecione o profissional.";
     if (!dados.data) encontrados.data = "Informe a data da consulta.";
     if (!dados.horario) encontrados.horario = "Informe o horário da consulta.";
-    if (dados.especialidade.trim().length < 3) encontrados.especialidade = "Informe a especialidade.";
-    if (!SITUACOES_CONSULTA.includes(dados.situacao)) encontrados.situacao = "Selecione o status da consulta.";
-    if (dados.motivo.trim().length < 3) encontrados.motivo = "Informe o motivo da consulta.";
-    if (
-      !encontrados.profissionalId &&
-      !encontrados.data &&
-      !encontrados.horario &&
-      horarioConflitante(consultas, {
-        profissionalId: dados.profissionalId,
-        data: dados.data,
-        horario: dados.horario,
-        situacao: dados.situacao,
-        idIgnorado: consulta?.id,
-      })
-    ) {
-      encontrados.horario = "Este profissional já possui uma consulta nesse dia e horário.";
+    if (dados.tipo === "ESPECIALIZADA" && !ESPECIALIDADES[dados.especialidade]) {
+      encontrados.especialidade = "Consulta especializada exige a especialidade.";
     }
+    if (dados.motivo.trim().length < 3) encontrados.motivo = "Informe o motivo da consulta.";
     return encontrados;
   }
 
-  function enviar(evento) {
+  async function enviar(evento) {
     evento.preventDefault();
     const encontrados = validar();
     setErros(encontrados);
     if (Object.keys(encontrados).length > 0) return;
-    aoSalvar({
-      tipo: dados.tipo,
-      pacienteId: Number(dados.pacienteId),
-      profissionalId: Number(dados.profissionalId),
-      data: dados.data,
-      horario: dados.horario,
-      especialidade: dados.especialidade.trim(),
-      situacao: dados.situacao,
-      motivo: dados.motivo.trim(),
-      observacoesMedicas: dados.observacoesMedicas.trim(),
-    });
-  }
 
-  const editando = Boolean(consulta);
+    setEnviando(true);
+    setErroEnvio("");
+    try {
+      await aoSalvar({
+        tipo: dados.tipo,
+        pacienteId: Number(dados.pacienteId),
+        profissionalId: Number(dados.profissionalId),
+        data: dados.data,
+        horario: dados.horario,
+        especialidade: dados.tipo === "ESPECIALIZADA" ? dados.especialidade : null,
+        motivo: dados.motivo.trim(),
+        observacoesMedicas: dados.observacoesMedicas.trim(),
+      });
+    } catch (erro) {
+      setErroEnvio(mensagemDeErro(erro));
+      setEnviando(false);
+    }
+  }
 
   function fecharSeFundo(evento) {
     if (evento.target === evento.currentTarget) aoCancelar();
   }
+
+  const opcoesProfissionais = profissionais.map((profissional) => ({
+    id: profissional.id,
+    rotulo: `${profissional.nome} · ${rotuloAtuacao(profissional)}`,
+  }));
 
   return (
     <div
@@ -118,11 +103,19 @@ export default function FormularioConsulta({
       aria-labelledby="formulario-consulta-titulo"
       onClick={fecharSeFundo}
     >
-      <form className="formulario-consulta" onSubmit={enviar} noValidate>
+      <form className="formulario-consulta" onSubmit={enviar} noValidate aria-busy={enviando}>
         <div className="formulario-consulta__cabecalho">
-          <h2 id="formulario-consulta-titulo">{editando ? "Editar atendimento" : "Agendar atendimento"}</h2>
-          <p>O mesmo profissional não pode ter dois atendimentos no mesmo dia e horário.</p>
+          <h2 id="formulario-consulta-titulo">Agendar consulta</h2>
+          <p>
+            Profissional e paciente não podem ter dois atendimentos no mesmo horário. Consulta especializada
+            exige um especialista da mesma especialidade.
+          </p>
         </div>
+        {erroEnvio ? (
+          <p className="erro-api" role="alert">
+            {erroEnvio}
+          </p>
+        ) : null}
         <div className="formulario-consulta__grade">
           <label className="formulario-consulta__campo" htmlFor="consulta-tipo">
             <span>Tipo</span>
@@ -132,9 +125,9 @@ export default function FormularioConsulta({
               aria-invalid={erros.tipo ? "true" : "false"}
               onChange={(evento) => atualizar("tipo", evento.target.value)}
             >
-              {TIPOS_ATENDIMENTO.map((tipo) => (
-                <option key={tipo} value={tipo}>
-                  {tipo}
+              {Object.entries(TIPOS_CONSULTA).map(([valor, texto]) => (
+                <option key={valor} value={valor}>
+                  {texto}
                 </option>
               ))}
             </select>
@@ -146,7 +139,7 @@ export default function FormularioConsulta({
             valor={dados.pacienteId}
             erro={erros.pacienteId}
             aoAlterar={(valor) => atualizar("pacienteId", valor)}
-            opcoes={pacientes}
+            opcoes={pacientes.map((paciente) => ({ id: paciente.id, rotulo: paciente.nome }))}
             textoVazio="Selecione o paciente"
           />
           <CampoSelecao
@@ -155,7 +148,7 @@ export default function FormularioConsulta({
             valor={dados.profissionalId}
             erro={erros.profissionalId}
             aoAlterar={(valor) => atualizar("profissionalId", valor)}
-            opcoes={profissionais}
+            opcoes={opcoesProfissionais}
             textoVazio="Selecione o profissional"
           />
           <Campo
@@ -174,29 +167,17 @@ export default function FormularioConsulta({
             erro={erros.horario}
             aoAlterar={(valor) => atualizar("horario", valor)}
           />
-          <Campo
-            id="consulta-especialidade"
-            rotulo="Especialidade"
-            valor={dados.especialidade}
-            erro={erros.especialidade}
-            aoAlterar={(valor) => atualizar("especialidade", valor)}
-          />
-          <label className="formulario-consulta__campo" htmlFor="consulta-situacao">
-            <span>Status</span>
-            <select
-              id="consulta-situacao"
-              value={dados.situacao}
-              aria-invalid={erros.situacao ? "true" : "false"}
-              onChange={(evento) => atualizar("situacao", evento.target.value)}
-            >
-              {SITUACOES_CONSULTA.map((situacao) => (
-                <option key={situacao} value={situacao}>
-                  {situacao}
-                </option>
-              ))}
-            </select>
-            {erros.situacao ? <small className="formulario-consulta__erro">{erros.situacao}</small> : null}
-          </label>
+          {dados.tipo === "ESPECIALIZADA" ? (
+            <CampoSelecao
+              id="consulta-especialidade"
+              rotulo="Especialidade"
+              valor={dados.especialidade}
+              erro={erros.especialidade}
+              aoAlterar={(valor) => atualizar("especialidade", valor)}
+              opcoes={Object.entries(ESPECIALIDADES).map(([id, rotulo]) => ({ id, rotulo }))}
+              textoVazio="Selecione a especialidade"
+            />
+          ) : null}
           <Campo
             id="consulta-motivo"
             rotulo="Motivo"
@@ -216,11 +197,11 @@ export default function FormularioConsulta({
           </label>
         </div>
         <div className="formulario-consulta__acoes">
-          <button type="button" className="formulario-consulta__cancelar" onClick={aoCancelar}>
+          <button type="button" className="formulario-consulta__cancelar" onClick={aoCancelar} disabled={enviando}>
             Cancelar
           </button>
-          <button type="submit" className="formulario-consulta__salvar">
-            {editando ? "Salvar alterações" : "Agendar"}
+          <button type="submit" className="formulario-consulta__salvar" disabled={enviando}>
+            {enviando ? "Agendando..." : "Agendar"}
           </button>
         </div>
       </form>
@@ -268,7 +249,7 @@ function CampoSelecao({ id, rotulo, valor, erro, aoAlterar, opcoes, textoVazio }
         <option value="">{textoVazio}</option>
         {opcoes.map((opcao) => (
           <option key={opcao.id} value={opcao.id}>
-            {opcao.nome}
+            {opcao.rotulo}
           </option>
         ))}
       </select>

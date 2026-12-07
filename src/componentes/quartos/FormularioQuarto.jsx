@@ -1,27 +1,32 @@
 import { useEffect, useState } from "react";
-import { ocupacaoAtiva, SITUACOES_QUARTO, situacaoPorOcupacao } from "./formatoQuarto";
+import { mensagemDeErro } from "../../servicos/api";
+import { TIPOS_QUARTO } from "../../servicos/rotulos";
+import { rotuloSituacao } from "./formatoQuarto";
 import "./painelLeitos.css";
 
 const FORMULARIO_VAZIO = {
   numeroIdentificacao: "",
   andar: "",
   capacidadeMaxima: "",
-  situacao: "DISPONIVEL",
+  tipo: "ENFERMARIA",
 };
 
-export default function FormularioQuarto({ quarto, quartos, internacoes, aoSalvar, aoCancelar }) {
-  const ocupacao = quarto ? ocupacaoAtiva(internacoes, quarto.id) : 0;
+/** Cadastro/edição de quarto. A situação (DISPONIVEL/OCUPADO) é calculada pela API a partir da ocupação. */
+export default function FormularioQuarto({ quarto, quartos, aoSalvar, aoCancelar }) {
+  const ocupacao = quarto?.ocupacaoAtual ?? 0;
   const [dados, setDados] = useState(() =>
     quarto
       ? {
           numeroIdentificacao: quarto.numeroIdentificacao ?? "",
           andar: String(quarto.andar ?? ""),
           capacidadeMaxima: String(quarto.capacidadeMaxima ?? ""),
-          situacao: quarto.situacao ?? "DISPONIVEL",
+          tipo: quarto.tipo ?? "ENFERMARIA",
         }
       : FORMULARIO_VAZIO,
   );
   const [erros, setErros] = useState({});
+  const [enviando, setEnviando] = useState(false);
+  const [erroEnvio, setErroEnvio] = useState("");
 
   useEffect(() => {
     function fecharComEsc(evento) {
@@ -32,16 +37,7 @@ export default function FormularioQuarto({ quarto, quartos, internacoes, aoSalva
   }, [aoCancelar]);
 
   function atualizar(campo, valor) {
-    setDados((atual) => {
-      const proximo = { ...atual, [campo]: valor };
-      if (campo === "capacidadeMaxima") {
-        const capacidade = Number(valor);
-        if (Number.isInteger(capacidade) && capacidade >= 1) {
-          proximo.situacao = situacaoPorOcupacao(capacidade, ocupacao);
-        }
-      }
-      return proximo;
-    });
+    setDados((atual) => ({ ...atual, [campo]: valor }));
     setErros((atual) => ({ ...atual, [campo]: undefined }));
   }
 
@@ -62,28 +58,28 @@ export default function FormularioQuarto({ quarto, quartos, internacoes, aoSalva
     } else if (capacidade < ocupacao) {
       encontrados.capacidadeMaxima = `A capacidade não pode ser menor que a ocupação atual (${ocupacao}).`;
     }
-    if (!SITUACOES_QUARTO.includes(dados.situacao)) {
-      encontrados.situacao = "Selecione o status do quarto.";
-    } else if (Number.isInteger(capacidade) && capacidade >= 1 && dados.situacao !== situacaoPorOcupacao(capacidade, ocupacao)) {
-      encontrados.situacao =
-        ocupacao >= capacidade
-          ? "O quarto fica ocupado quando a ocupação atinge a capacidade."
-          : "O quarto fica disponível enquanto houver leito livre.";
-    }
+    if (!TIPOS_QUARTO[dados.tipo]) encontrados.tipo = "Selecione o tipo do quarto.";
     return encontrados;
   }
 
-  function enviar(evento) {
+  async function enviar(evento) {
     evento.preventDefault();
     const encontrados = validar();
     setErros(encontrados);
     if (Object.keys(encontrados).length > 0) return;
-    aoSalvar({
-      numeroIdentificacao: dados.numeroIdentificacao.trim(),
-      andar: Number(dados.andar),
-      capacidadeMaxima: Number(dados.capacidadeMaxima),
-      situacao: dados.situacao,
-    });
+    setEnviando(true);
+    setErroEnvio("");
+    try {
+      await aoSalvar({
+        numeroIdentificacao: dados.numeroIdentificacao.trim(),
+        andar: Number(dados.andar),
+        capacidadeMaxima: Number(dados.capacidadeMaxima),
+        tipo: dados.tipo,
+      });
+    } catch (erro) {
+      setErroEnvio(mensagemDeErro(erro));
+      setEnviando(false);
+    }
   }
 
   const editando = Boolean(quarto);
@@ -100,11 +96,16 @@ export default function FormularioQuarto({ quarto, quartos, internacoes, aoSalva
       aria-labelledby="formulario-quarto-titulo"
       onClick={fecharSeFundo}
     >
-      <form className="formulario-quarto" onSubmit={enviar} noValidate>
+      <form className="formulario-quarto" onSubmit={enviar} noValidate aria-busy={enviando}>
         <div className="formulario-quarto__cabecalho">
           <h2 id="formulario-quarto-titulo">{editando ? "Editar quarto" : "Novo quarto"}</h2>
-          <p>O status acompanha a ocupação: o quarto fica ocupado quando os leitos ativos atingem a capacidade.</p>
+          <p>O status é calculado pela API: o quarto fica ocupado quando os leitos ativos atingem a capacidade.</p>
         </div>
+        {erroEnvio ? (
+          <p className="erro-api" role="alert">
+            {erroEnvio}
+          </p>
+        ) : null}
         <div className="formulario-quarto__grade">
           <Campo
             id="quarto-numero"
@@ -129,29 +130,34 @@ export default function FormularioQuarto({ quarto, quartos, internacoes, aoSalva
             erro={erros.capacidadeMaxima}
             aoAlterar={(valor) => atualizar("capacidadeMaxima", valor)}
           />
-          <label className="formulario-quarto__campo" htmlFor="quarto-situacao">
-            <span>Status</span>
+          <label className="formulario-quarto__campo" htmlFor="quarto-tipo">
+            <span>Tipo</span>
             <select
-              id="quarto-situacao"
-              value={dados.situacao}
-              aria-invalid={erros.situacao ? "true" : "false"}
-              onChange={(evento) => atualizar("situacao", evento.target.value)}
+              id="quarto-tipo"
+              value={dados.tipo}
+              aria-invalid={erros.tipo ? "true" : "false"}
+              onChange={(evento) => atualizar("tipo", evento.target.value)}
             >
-              {SITUACOES_QUARTO.map((situacao) => (
-                <option key={situacao} value={situacao}>
-                  {situacao === "OCUPADO" ? "Ocupado" : "Disponível"}
+              {Object.entries(TIPOS_QUARTO).map(([valor, texto]) => (
+                <option key={valor} value={valor}>
+                  {texto}
                 </option>
               ))}
             </select>
-            {erros.situacao ? <small className="formulario-quarto__erro">{erros.situacao}</small> : null}
+            {erros.tipo ? <small className="formulario-quarto__erro">{erros.tipo}</small> : null}
           </label>
+          {editando ? (
+            <p className="formulario-quarto__info">
+              Ocupação atual: {ocupacao}/{quarto.capacidadeMaxima} · {rotuloSituacao(quarto.situacao)}
+            </p>
+          ) : null}
         </div>
         <div className="formulario-quarto__acoes">
-          <button type="button" className="formulario-quarto__cancelar" onClick={aoCancelar}>
+          <button type="button" className="formulario-quarto__cancelar" onClick={aoCancelar} disabled={enviando}>
             Cancelar
           </button>
-          <button type="submit" className="formulario-quarto__salvar">
-            {editando ? "Salvar alterações" : "Cadastrar"}
+          <button type="submit" className="formulario-quarto__salvar" disabled={enviando}>
+            {enviando ? "Salvando..." : editando ? "Salvar alterações" : "Cadastrar"}
           </button>
         </div>
       </form>

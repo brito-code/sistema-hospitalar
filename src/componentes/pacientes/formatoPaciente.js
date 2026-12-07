@@ -51,3 +51,21 @@ export function cpfValido(valor) {
 export function emailValido(valor) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(valor ?? "").trim());
 }
+
+export const UFS = [
+  "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA",
+  "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
+];
+
+export function formatarCep(valor) {
+  const cep = digitos(valor).slice(0, 8);
+  return cep.length <= 5 ? cep : `${cep.slice(0, 5)}-${cep.slice(5)}`;
+}
+
+/** Endereço estruturado da API em uma linha: "Rua X, 10, apto 2, Centro, Belo Horizonte - MG, 30000-000". */
+export function enderecoTexto(endereco) {
+  if (!endereco || typeof endereco !== "object") return String(endereco ?? "");
+  const { logradouro, numero, complemento, bairro, cidade, uf, cep } = endereco;
+  const cidadeUf = [cidade, uf].filter(Boolean).join(" - ");
+  return [logradouro, numero, complemento, bairro, cidadeUf, cep].filter(Boolean).join(", ");
+}

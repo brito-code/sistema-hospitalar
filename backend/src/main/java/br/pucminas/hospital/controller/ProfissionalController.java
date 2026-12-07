@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import br.pucminas.hospital.dto.EncaminhamentoRequest;
 import br.pucminas.hospital.dto.EncaminhamentoResponse;
+import br.pucminas.hospital.dto.ProcedimentoDoCirurgiaoResponse;
 import br.pucminas.hospital.dto.ProfissionalRequest;
 import br.pucminas.hospital.dto.ProfissionalResponse;
 import br.pucminas.hospital.model.enums.Especialidade;
@@ -57,6 +58,11 @@ public class ProfissionalController {
     public ResponseEntity<Void> remover(@PathVariable Long id) {
         service.remover(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/procedimentos")
+    public List<ProcedimentoDoCirurgiaoResponse> procedimentos(@PathVariable Long id) {
+        return service.listarProcedimentos(id);
     }
 
     @PostMapping("/{id}/encaminhamentos")

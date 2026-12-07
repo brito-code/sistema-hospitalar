@@ -64,11 +64,10 @@ class ProfissionalHierarquiaTest {
     }
 
     @Test
-    void cirurgiaoRegistraProcedimentos() {
+    void cirurgiaoGuardaAreaCirurgicaETipo() {
         Cirurgiao cirurgiao = new Cirurgiao("Dr. Lucas", "CRM-MG 51044", "Ortopedica");
 
-        assertTrue(cirurgiao.getProcedimentos().isEmpty());
-        assertThrows(RegraNegocioException.class, () -> cirurgiao.registrarProcedimento(null));
-        assertThrows(UnsupportedOperationException.class, () -> cirurgiao.getProcedimentos().add(null));
+        assertEquals("Ortopedica", cirurgiao.getAreaCirurgica());
+        assertEquals(TipoProfissional.CIRURGIAO, cirurgiao.getTipo());
     }
 }

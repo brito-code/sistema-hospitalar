@@ -19,11 +19,14 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import br.pucminas.hospital.model.Cirurgiao;
 import br.pucminas.hospital.model.ConsultaRotina;
+import br.pucminas.hospital.model.ProcedimentoCirurgico;
 import br.pucminas.hospital.model.Paciente;
 import br.pucminas.hospital.model.ProfissionalSaude;
 import br.pucminas.hospital.repository.ConsultaRepository;
 import br.pucminas.hospital.repository.PacienteRepository;
+import br.pucminas.hospital.repository.ProcedimentoCirurgicoRepository;
 import br.pucminas.hospital.repository.ProfissionalSaudeRepository;
 
 @SpringBootTest
@@ -37,6 +40,7 @@ class ProfissionalControllerTest {
     @Autowired PacienteRepository pacienteRepo;
     @Autowired ProfissionalSaudeRepository profissionalRepo;
     @Autowired ConsultaRepository consultaRepo;
+    @Autowired ProcedimentoCirurgicoRepository procedimentoRepo;
 
     long pacienteId;
 
@@ -201,5 +205,53 @@ class ProfissionalControllerTest {
                 "retorno", null));
 
         mvc.perform(delete("/profissionais/" + ocupado)).andExpect(status().isConflict());
+    }
+
+    @Test
+    void listaProcedimentosDoCirurgiao() throws Exception {
+        Cirurgiao cirurgiao = profissionalRepo.save(new Cirurgiao("Dr. Lista", novoCrm(), "Geral"));
+        Cirurgiao outro = profissionalRepo.save(new Cirurgiao("Dr. Outro", novoCrm(), "Geral"));
+        Paciente paciente = pacienteRepo.findById(pacienteId).orElseThrow();
+        ProcedimentoCirurgico tarde = procedimentoRepo.save(new ProcedimentoCirurgico(paciente, cirurgiao,
+                "Colecistectomia", "Videolaparoscopia", java.time.LocalDateTime.of(2035, 3, 2, 14, 0), null));
+        ProcedimentoCirurgico cedo = procedimentoRepo.save(new ProcedimentoCirurgico(paciente, cirurgiao,
+                "Apendicectomia", "Aberta", java.time.LocalDateTime.of(2035, 3, 2, 8, 0), "Jejum"));
+        ProcedimentoCirurgico deOutro = procedimentoRepo.save(new ProcedimentoCirurgico(paciente, outro,
+                "Hernioplastia", "Aberta", java.time.LocalDateTime.of(2035, 3, 2, 8, 0), null));
+        try {
+            mvc.perform(get("/profissionais/" + cirurgiao.getId() + "/procedimentos"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(2))
+                    .andExpect(jsonPath("$[0].id").value(cedo.getId().intValue()))
+                    .andExpect(jsonPath("$[0].descricao").value("Apendicectomia"))
+                    .andExpect(jsonPath("$[0].dataHoraPrevista").value("2035-03-02T08:00:00"))
+                    .andExpect(jsonPath("$[0].status").value("AGENDADO"))
+                    .andExpect(jsonPath("$[0].pacienteId").value((int) pacienteId))
+                    .andExpect(jsonPath("$[0].pacienteNome").value("Ana"))
+                    .andExpect(jsonPath("$[1].id").value(tarde.getId().intValue()));
+        } finally {
+            procedimentoRepo.deleteAllById(java.util.List.of(tarde.getId(), cedo.getId(), deOutro.getId()));
+        }
+    }
+
+    @Test
+    void cirurgiaoSemProcedimentosDevolveListaVazia() throws Exception {
+        Cirurgiao cirurgiao = profissionalRepo.save(new Cirurgiao("Dr. Vazio", novoCrm(), "Geral"));
+
+        mvc.perform(get("/profissionais/" + cirurgiao.getId() + "/procedimentos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void procedimentosDeProfissionalInexistenteRetorna404() throws Exception {
+        mvc.perform(get("/profissionais/999999/procedimentos")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void procedimentosDeProfissionalQueNaoECirurgiaoRetorna409() throws Exception {
+        long clinico = id(cadastrar(clinico(novoCrm())).andExpect(status().isCreated()));
+
+        mvc.perform(get("/profissionais/" + clinico + "/procedimentos")).andExpect(status().isConflict());
     }
 }

@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import br.pucminas.hospital.dto.EncaminhamentoRequest;
 import br.pucminas.hospital.dto.EncaminhamentoResponse;
+import br.pucminas.hospital.dto.ProcedimentoDoCirurgiaoResponse;
 import br.pucminas.hospital.dto.ProfissionalRequest;
 import br.pucminas.hospital.dto.ProfissionalRequest.CirurgiaoRequest;
 import br.pucminas.hospital.dto.ProfissionalRequest.ClinicoGeralRequest;
@@ -24,7 +25,9 @@ import br.pucminas.hospital.model.MedicoEspecialista;
 import br.pucminas.hospital.model.Paciente;
 import br.pucminas.hospital.model.ProfissionalSaude;
 import br.pucminas.hospital.model.enums.Especialidade;
+import br.pucminas.hospital.model.enums.TipoProfissional;
 import br.pucminas.hospital.repository.PacienteRepository;
+import br.pucminas.hospital.repository.ProcedimentoCirurgicoRepository;
 import br.pucminas.hospital.repository.ProfissionalSaudeRepository;
 
 @Service
@@ -33,10 +36,13 @@ public class ProfissionalService {
 
     private final ProfissionalSaudeRepository profissionais;
     private final PacienteRepository pacientes;
+    private final ProcedimentoCirurgicoRepository procedimentos;
 
-    public ProfissionalService(ProfissionalSaudeRepository profissionais, PacienteRepository pacientes) {
+    public ProfissionalService(ProfissionalSaudeRepository profissionais, PacienteRepository pacientes,
+            ProcedimentoCirurgicoRepository procedimentos) {
         this.profissionais = profissionais;
         this.pacientes = pacientes;
+        this.procedimentos = procedimentos;
     }
 
     public ProfissionalResponse cadastrar(ProfissionalRequest req) {
@@ -107,6 +113,17 @@ public class ProfissionalService {
             throw new RegraNegocioException("Nenhum especialista disponivel em " + req.especialidade());
         }
         return EncaminhamentoResponse.de(encaminhamento, especialistas);
+    }
+
+    /** Procedimentos em que o cirurgiao e o responsavel, na ordem da data prevista. */
+    @Transactional(readOnly = true)
+    public List<ProcedimentoDoCirurgiaoResponse> listarProcedimentos(Long cirurgiaoId) {
+        ProfissionalSaude profissional = obter(cirurgiaoId);
+        if (profissional.getTipo() != TipoProfissional.CIRURGIAO) {
+            throw new RegraNegocioException("Somente cirurgiao possui procedimentos cirurgicos");
+        }
+        return procedimentos.filtrar(cirurgiaoId, null, null).stream()
+                .map(ProcedimentoDoCirurgiaoResponse::de).toList();
     }
 
     private ProfissionalSaude criar(ProfissionalRequest req, String registro) {

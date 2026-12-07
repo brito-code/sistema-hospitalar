@@ -169,15 +169,18 @@ O CPF é aceito com ou sem máscara, validado pelos dígitos verificadores e gua
 | `GET` | `/procedimentos` | Lista; filtros `?profissionalId=`, `?pacienteId=` e `?status=` | `200`, `400` |
 | `GET` | `/procedimentos/{id}` | Busca um procedimento | `200`, `404` |
 | `PATCH` | `/procedimentos/{id}/iniciar` | `AGENDADO` → `EM_ANDAMENTO` | `200`, `404`, `409` |
-| `PATCH` | `/procedimentos/{id}/concluir` | `EM_ANDAMENTO` → `CONCLUIDO`; corpo opcional `{"observacoes": "..."}` | `200`, `404`, `409` (não iniciado) |
+| `PATCH` | `/procedimentos/{id}/concluir` | `EM_ANDAMENTO` → `CONCLUIDO`; corpo opcional `{"observacoesPosOperatorias": "..."}` | `200`, `404`, `409` (não iniciado) |
 | `PATCH` | `/procedimentos/{id}/cancelar` | `AGENDADO` → `CANCELADO` | `200`, `404`, `409` |
+| `GET` | `/profissionais/{id}/procedimentos` | Procedimentos do cirurgião (id, data prevista, status, paciente e descrição), por data prevista | `200`, `404`, `409` (não é cirurgião) |
 
 ```json
 {
   "pacienteId": 1,
   "profissionalId": 2,
   "descricao": "Apendicectomia",
-  "dataHoraAgendada": "2026-11-20T09:00:00"
+  "tipoCirurgia": "Videolaparoscopia",
+  "dataHoraPrevista": "2026-11-20T09:00:00",
+  "observacoesPreOperatorias": "Jejum de 8h"
 }
 ```
 

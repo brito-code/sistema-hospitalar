@@ -1,3 +1,4 @@
+import { rotuloAtuacao } from "../../servicos/rotulos";
 import "./ListaProfissionais.css";
 
 export default function ListaProfissionais({
@@ -45,8 +46,8 @@ export default function ListaProfissionais({
           <thead>
             <tr>
               <th scope="col" className="lista-profissionais__nome">Nome</th>
-              <th scope="col" className="lista-profissionais__registro">CRM/COREN</th>
-              <th scope="col" className="lista-profissionais__especialidade">Especialidade</th>
+              <th scope="col" className="lista-profissionais__registro">CRM</th>
+              <th scope="col" className="lista-profissionais__especialidade">Atuação</th>
               <th scope="col" className="lista-profissionais__telefone">Telefone</th>
               <th scope="col" className="lista-profissionais__email">E-mail</th>
               <th scope="col" className="lista-profissionais__operacoes">Ações</th>
@@ -57,7 +58,7 @@ export default function ListaProfissionais({
               <tr key={profissional.id}>
                 <td className="lista-profissionais__nome">{profissional.nome || "—"}</td>
                 <td className="lista-profissionais__registro">{profissional.registroProfissional || "—"}</td>
-                <td className="lista-profissionais__especialidade">{profissional.especialidade || "—"}</td>
+                <td className="lista-profissionais__especialidade">{rotuloAtuacao(profissional)}</td>
                 <td className="lista-profissionais__telefone">{profissional.telefone || "—"}</td>
                 <td className="lista-profissionais__email">{profissional.email || "—"}</td>
                 <td className="lista-profissionais__operacoes">

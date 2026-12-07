@@ -53,7 +53,8 @@
   font-weight: 650;
 }
 
-.formulario-profissional__campo input {
+.formulario-profissional__campo input,
+.formulario-profissional__campo select {
   background: #fff;
   border: 1px solid var(--borda);
   border-radius: 10px;
@@ -61,12 +62,14 @@
   padding: 10px 12px;
 }
 
-.formulario-profissional__campo input:focus-visible {
+.formulario-profissional__campo input:focus-visible,
+.formulario-profissional__campo select:focus-visible {
   border-color: var(--primaria);
   outline: 3px solid rgba(15, 111, 107, 0.18);
 }
 
-.formulario-profissional__campo input[aria-invalid="true"] {
+.formulario-profissional__campo input[aria-invalid="true"],
+.formulario-profissional__campo select[aria-invalid="true"] {
   border-color: var(--perigo);
 }
 

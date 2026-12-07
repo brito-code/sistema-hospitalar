@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { rotulo, rotuloAtuacao, TIPOS_PROFISSIONAL } from "../../servicos/rotulos";
 import "./DetalhesProfissional.css";
 
 export default function DetalhesProfissional({ profissional, aoFechar, aoEditar }) {
@@ -35,12 +36,16 @@ export default function DetalhesProfissional({ profissional, aoFechar, aoEditar 
 
         <dl className="detalhes-profissional__dados">
           <div>
-            <dt>CRM/COREN</dt>
+            <dt>CRM</dt>
             <dd>{profissional.registroProfissional || "—"}</dd>
           </div>
           <div>
-            <dt>Especialidade</dt>
-            <dd>{profissional.especialidade || "—"}</dd>
+            <dt>Tipo</dt>
+            <dd>{rotulo(TIPOS_PROFISSIONAL, profissional.tipo)}</dd>
+          </div>
+          <div>
+            <dt>Atuação</dt>
+            <dd>{rotuloAtuacao(profissional)}</dd>
           </div>
           <div>
             <dt>Telefone</dt>

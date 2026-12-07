@@ -173,3 +173,45 @@
     grid-template-columns: 1fr;
   }
 }
+
+.detalhes-quarto__historico {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.detalhes-internacao__alta {
+  border-top: 1px solid var(--borda);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  margin-top: 16px;
+  padding-top: 16px;
+}
+
+.detalhes-internacao__alta label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85rem;
+  font-weight: 600;
+  gap: 4px;
+}
+
+.detalhes-internacao__alta input {
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  font-weight: 400;
+  padding: 8px 10px;
+}
+
+.formulario-quarto__info {
+  color: var(--texto-suave);
+  font-size: 0.9rem;
+  grid-column: 1 / -1;
+}
+
+.detalhes-internacao .erro-api,
+.formulario-quarto .erro-api,
+.formulario-internacao .erro-api {
+  margin-top: 12px;
+}

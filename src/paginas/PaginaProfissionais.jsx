@@ -3,14 +3,16 @@ import DetalhesProfissional from "../componentes/profissionais/DetalhesProfissio
 import FormularioProfissional from "../componentes/profissionais/FormularioProfissional";
 import { digitos } from "../componentes/profissionais/formatoProfissional";
 import ListaProfissionais from "../componentes/profissionais/ListaProfissionais";
+import { mensagemDeErro, profissionaisApi } from "../servicos/api";
+import { rotuloAtuacao } from "../servicos/rotulos";
 import "./PaginaProfissionais.css";
 
-export default function PaginaProfissionais({ profissionais = [], aoDefinirProfissionais }) {
-  const [carregando, setCarregando] = useState(true);
+export default function PaginaProfissionais({ profissionais = [], carregando = false, aoRecarregar }) {
   const [busca, setBusca] = useState("");
   const [modo, setModo] = useState(null);
   const [selecionado, setSelecionado] = useState(null);
   const [pendenteExclusao, setPendenteExclusao] = useState(null);
+  const [excluindo, setExcluindo] = useState(false);
   const [aviso, setAviso] = useState(null);
   const temporizadorAviso = useRef(null);
 
@@ -19,15 +21,16 @@ export default function PaginaProfissionais({ profissionais = [], aoDefinirProfi
   function mostrarAviso(mensagem, tipo = "sucesso") {
     setAviso({ mensagem, tipo });
     clearTimeout(temporizadorAviso.current);
-    temporizadorAviso.current = setTimeout(() => setAviso(null), 3500);
+    temporizadorAviso.current = setTimeout(() => setAviso(null), tipo === "sucesso" ? 3500 : 7000);
   }
 
-  useEffect(() => {
-    const temporizador = setTimeout(() => {
-      setCarregando(false);
-    }, 280);
-    return () => clearTimeout(temporizador);
-  }, []);
+  async function atualizarLista() {
+    try {
+      await aoRecarregar(["profissionais"]);
+    } catch (erro) {
+      mostrarAviso(`Operação gravada, mas a lista não foi atualizada: ${mensagemDeErro(erro)}`, "exclusao");
+    }
+  }
 
   const filtrados = useMemo(() => {
     const termo = busca.trim().toLowerCase();
@@ -35,7 +38,7 @@ export default function PaginaProfissionais({ profissionais = [], aoDefinirProfi
     const termoDigitos = digitos(termo);
     const termoTelefone = termo.replace(/[()\s-]/g, "");
     return profissionais.filter((profissional) => {
-      const texto = [profissional.nome, profissional.registroProfissional, profissional.especialidade, profissional.email]
+      const texto = [profissional.nome, profissional.registroProfissional, rotuloAtuacao(profissional), profissional.email]
         .join(" ")
         .toLowerCase();
       if (texto.includes(termo)) return true;
@@ -68,31 +71,33 @@ export default function PaginaProfissionais({ profissionais = [], aoDefinirProfi
     setSelecionado(null);
   }
 
-  function salvar(dados) {
+  async function salvar(dados) {
+    // Se a API recusar, o erro sobe para o formulário, que o exibe sem fechar.
     if (modo === "editar" && selecionado) {
-      aoDefinirProfissionais((lista) =>
-        lista.map((profissional) =>
-          profissional.id === selecionado.id ? { ...profissional, ...dados } : profissional,
-        ),
-      );
+      await profissionaisApi.atualizar(selecionado.id, dados);
       mostrarAviso("Profissional atualizado.");
     } else {
-      aoDefinirProfissionais((lista) => {
-        const proximoId =
-          lista.reduce((maior, profissional) => Math.max(maior, Number(profissional.id) || 0), 0) + 1;
-        return [...lista, { id: proximoId, ...dados }];
-      });
+      await profissionaisApi.cadastrar(dados);
       mostrarAviso("Profissional cadastrado.");
     }
     fecharPainel();
+    await atualizarLista();
   }
 
-  function confirmarExclusao() {
+  async function confirmarExclusao() {
     if (!pendenteExclusao) return;
-    aoDefinirProfissionais((lista) => lista.filter((profissional) => profissional.id !== pendenteExclusao.id));
-    mostrarAviso(`${pendenteExclusao.nome} saiu da lista.`, "exclusao");
-    if (selecionado?.id === pendenteExclusao.id) fecharPainel();
-    setPendenteExclusao(null);
+    setExcluindo(true);
+    try {
+      await profissionaisApi.remover(pendenteExclusao.id);
+      mostrarAviso(`${pendenteExclusao.nome} saiu da lista.`, "exclusao");
+      if (selecionado?.id === pendenteExclusao.id) fecharPainel();
+      await atualizarLista();
+    } catch (erro) {
+      mostrarAviso(`Não foi possível excluir: ${mensagemDeErro(erro)}`, "exclusao");
+    } finally {
+      setPendenteExclusao(null);
+      setExcluindo(false);
+    }
   }
 
   const quantidade = busca.trim() ? filtrados.length : profissionais.length;
@@ -108,7 +113,7 @@ export default function PaginaProfissionais({ profissionais = [], aoDefinirProfi
             id="busca-profissional"
             type="search"
             value={busca}
-            placeholder="Nome, CRM/COREN, especialidade, telefone ou e-mail"
+            placeholder="Nome, CRM, atuação, telefone ou e-mail"
             onChange={(evento) => setBusca(evento.target.value)}
           />
         </label>
@@ -171,14 +176,19 @@ export default function PaginaProfissionais({ profissionais = [], aoDefinirProfi
             <h2 id="confirma-exclusao-profissional">Excluir profissional</h2>
             <p>
               Confirma a exclusão de <strong>{pendenteExclusao.nome}</strong>? O registro sai da
-              lista e a exclusão permanece salva.
+              lista. Profissionais com atendimentos registrados não podem ser excluídos.
             </p>
             <div className="pagina-profissionais__confirma-acoes">
-              <button type="button" onClick={() => setPendenteExclusao(null)}>
+              <button type="button" onClick={() => setPendenteExclusao(null)} disabled={excluindo}>
                 Cancelar
               </button>
-              <button type="button" className="pagina-profissionais__excluir" onClick={confirmarExclusao}>
-                Excluir
+              <button
+                type="button"
+                className="pagina-profissionais__excluir"
+                onClick={confirmarExclusao}
+                disabled={excluindo}
+              >
+                {excluindo ? "Excluindo..." : "Excluir"}
               </button>
             </div>
           </div>

@@ -1,0 +1,81 @@
+.indicadores-atendimento {
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra);
+  padding: 16px;
+}
+
+.indicadores-atendimento header {
+  align-items: baseline;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.indicadores-atendimento h2 {
+  font-size: 1.05rem;
+}
+
+.indicadores-atendimento header p,
+.indicadores-atendimento__vazio {
+  color: var(--texto-suave);
+}
+
+.indicadores-atendimento__barras {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.indicadores-atendimento__barras li {
+  align-items: center;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 170px 1fr 40px;
+}
+
+.indicadores-atendimento__barras strong {
+  text-align: right;
+}
+
+.indicadores-atendimento__trilha {
+  background: var(--primaria-suave);
+  border-radius: 999px;
+  height: 10px;
+  overflow: hidden;
+}
+
+.indicadores-atendimento__trilha span {
+  background: var(--primaria);
+  display: block;
+  height: 100%;
+}
+
+.indicadores-atendimento__tabela {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.indicadores-atendimento__tabela th,
+.indicadores-atendimento__tabela td {
+  border-top: 1px solid var(--borda);
+  padding: 8px 6px;
+  text-align: left;
+}
+
+.indicadores-atendimento__tabela th {
+  color: var(--texto-suave);
+  font-size: 0.8rem;
+  font-weight: 650;
+  text-transform: uppercase;
+}
+
+.indicadores-atendimento__tabela td:last-child,
+.indicadores-atendimento__tabela th:last-child {
+  text-align: right;
+}

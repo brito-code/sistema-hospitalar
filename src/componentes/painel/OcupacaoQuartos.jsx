@@ -2,7 +2,8 @@ import { rotuloSituacao } from "../quartos/formatoQuarto";
 import "./ConsultasDoDia.css";
 import "./OcupacaoQuartos.css";
 
-export default function OcupacaoQuartos({ ocupacao, leitosOcupados, leitos, taxaOcupacao }) {
+export default function OcupacaoQuartos({ ocupacao, leitosOcupados = 0, leitos = 0 }) {
+  const taxaOcupacao = leitos > 0 ? Math.round((leitosOcupados / leitos) * 100) : 0;
   return (
     <section className="ocupacao-quartos" aria-label="Ocupação dos quartos">
       <header>

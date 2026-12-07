@@ -6,7 +6,7 @@
 
 Hospitais de médio porte ainda dependem de registros manuais para pacientes, profissionais, consultas, internações e quartos. Esse controle disperso dificulta a organização dos atendimentos, aumenta o risco de erro e não oferece uma visão confiável para a rotina administrativa e médica.
 
-Este projeto é a interface de um **Sistema de Informação Hospitalar**: um sistema para centralizar e gerenciar as informações dos atendimentos. A interface é modular, em React, e os dados de demonstração ficam simulados até a integração com a API.
+Este projeto é a interface de um **Sistema de Informação Hospitalar**: um sistema para centralizar e gerenciar as informações dos atendimentos. A interface é modular, em React, e conversa com a API REST em Spring Boot, que persiste os dados no banco H2.
 
 ## Objetivo
 
@@ -18,7 +18,7 @@ Disponibilizar o gerenciamento das operações do hospital, cobrindo:
 - controle de internações e de quartos;
 - respeito às regras de disponibilidade e de integridade dos dados.
 
-O sistema completo previsto no trabalho também inclui modelagem orientada a objetos, arquitetura em camadas, API REST com Spring Boot, persistência em banco de dados, tratamento de exceções e testes. Nesta etapa, a aplicação entrega a interface e os dados iniciais simulados.
+O sistema completo previsto no trabalho também inclui modelagem orientada a objetos, arquitetura em camadas, API REST com Spring Boot, persistência em banco de dados, tratamento de exceções e testes. Nesta etapa, a interface está integrada à API: toda operação feita na tela é processada pela API e gravada no banco.
 
 ## Escopo
 
@@ -67,23 +67,32 @@ src/
 │   └── pacientes/             # Lista, formulário, detalhes e formatação
 ├── paginas/                   # Painel, pacientes, profissionais, consultas e quartos
 ├── servicos/
-│   └── dadosSimulados.js      # Dados iniciais de pacientes, profissionais, consultas, quartos e internações
+│   ├── api.js                 # Chamadas à API Spring (fetch) e adaptadores entre DTOs e telas
+│   └── rotulos.js             # Textos de exibição dos enums da API (status, tipos, especialidades)
 ├── App.jsx
 └── main.jsx
 ```
 
-A navegação entre as seções fica no estado da aplicação. A tela de pacientes lista, cadastra, edita, detalha e exclui registros a partir desses dados simulados. As demais seções estão preparadas na navegação.
+A navegação entre as seções fica no estado da aplicação. O `App.jsx` carrega pacientes, profissionais, consultas, quartos e internações da API ao abrir e recarrega a coleção afetada depois de cada gravação. Enquanto carrega, as telas mostram "Carregando..."; se a API estiver fora do ar ou recusar uma operação, a mensagem da API aparece na tela (no formulário, no detalhe ou numa faixa no topo, com botão para tentar de novo).
+
+| Tela | Endpoints usados |
+| --- | --- |
+| Pacientes | `GET/POST/PUT/DELETE /pacientes`, histórico em `GET /pacientes/{id}/atendimentos` |
+| Profissionais | `GET/POST/PUT/DELETE /profissionais` (tipo clínico geral, especialista ou cirurgião) |
+| Consultas | `POST /consultas`; filtros de profissional e status em `GET /consultas?profissionalId=&status=`; ações `PATCH /consultas/{id}/confirmar`, `iniciar`, `concluir`, `nao-compareceu`, `cancelar` e `POST /consultas/{id}/reagendar` |
+| Quartos e internações | `GET/POST/PUT /quartos`, `GET /quartos/disponiveis` no formulário de internação, `GET/POST /internacoes`, alta em `PATCH /internacoes/{id}/alta` |
+| Painel | `GET /indicadores/consultas-realizadas`, `/atendimentos-por-modalidade`, `/quartos` e `/atendimentos-por-profissional` |
 
 ## Como executar
 
-É necessário ter o [Node.js](https://nodejs.org/) instalado.
+É necessário ter o [Node.js](https://nodejs.org/), o Java 17+ e o Maven instalados. Suba primeiro a API (seção **API (backend)** abaixo) e depois o front-end, em outro terminal:
 
 ```bash
 npm install
 npm run dev
 ```
 
-O Vite informa o endereço local, em geral `http://localhost:5173/`.
+O Vite informa o endereço local, em geral `http://localhost:5173/`. O front chama a API em `http://localhost:8080`; para outro endereço, crie um arquivo `.env` na raiz com `VITE_API_URL=http://servidor:porta`.
 
 | Comando | Uso |
 | --- | --- |

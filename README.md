@@ -143,7 +143,7 @@ O CPF é aceito com ou sem máscara, validado pelos dígitos verificadores e gua
 | --- | --- | --- | --- |
 | `POST` | `/emergencias` | Registra a chegada do paciente (status `AGUARDANDO_AVALIACAO`) | `201`, `400`, `404` |
 | `GET` | `/emergencias` | Lista; filtros `?pacienteId=` e `?status=` | `200`, `400` |
-| `GET` | `/emergencias/aguardando` | Fila de espera: prioridade mais grave primeiro, empate por ordem de chegada | `200` |
+| `GET` | `/emergencias/aguardando` | Fila de espera; `?ordem=PRIORIDADE` (padrão: mais grave primeiro, empate por chegada) ou `?ordem=CHEGADA` | `200`, `400` |
 | `GET` | `/emergencias/{id}` | Busca um atendimento | `200`, `404` |
 | `PATCH` | `/emergencias/{id}/classificar` | Triagem: define a prioridade (`BAIXA`, `MODERADA`, `ALTA`, `CRITICA`) | `200`, `400`, `404`, `409` |
 | `PATCH` | `/emergencias/{id}/iniciar` | `AGUARDANDO_AVALIACAO` → `EM_ATENDIMENTO` | `200`, `404`, `409` (sem prioridade) |
@@ -182,6 +182,35 @@ O CPF é aceito com ou sem máscara, validado pelos dígitos verificadores e gua
 ```
 
 O responsável precisa ser um profissional do tipo `CIRURGIAO`, e ele não pode ter outro procedimento nem uma consulta no mesmo dia e horário. Procedimento cancelado libera o horário.
+
+### Consulta genérica de atendimentos
+
+As listagens usam uma única consulta genérica (`busca/ConsultaGenerica`), que recebe o critério (`Predicate`) e a ordenação (`Comparator`). Atendimentos de um paciente, consultas por profissional, atendimentos por situação, quartos disponíveis e a fila de emergência mudam só o critério e a ordenação que passam para ela.
+
+| Método | Rota | O que faz | Respostas |
+| --- | --- | --- | --- |
+| `GET` | `/atendimentos` | Atendimentos de todas as modalidades; filtros combináveis `?pacienteId=`, `?profissionalId=`, `?situacao=` e `?modalidade=`; `?ordem=MAIS_ANTIGO` (padrão) ou `MAIS_RECENTE` | `200`, `400` |
+| `GET` | `/consultas` | Aceita também `?ordem=MAIS_ANTIGO` ou `MAIS_RECENTE` | `200`, `400` |
+
+`modalidade` é `CONSULTA`, `INTERNACAO`, `EMERGENCIA` ou `PROCEDIMENTO_CIRURGICO`. `situacao` é o status da modalidade (por exemplo `AGENDADA`, `EM_ATENDIMENTO`, `CONCLUIDO`); internação aparece como `ATIVA` ou `ALTA`.
+
+### Indicadores
+
+| Método | Rota | O que faz | Respostas |
+| --- | --- | --- | --- |
+| `GET` | `/indicadores/consultas-realizadas?inicio=&fim=` | Consultas `CONCLUIDA` no período (datas obrigatórias), no total e por tipo | `200`, `400`, `409` (fim antes do início) |
+| `GET` | `/indicadores/atendimentos-por-modalidade` | Quantidade por modalidade; período `?inicio=&fim=` opcional | `200`, `400`, `409` |
+| `GET` | `/indicadores/quartos` | Quartos disponíveis e ocupados, capacidade total e leitos ocupados | `200` |
+| `GET` | `/indicadores/atendimentos-por-profissional` | Atendimentos de cada profissional, do maior total para o menor; período opcional | `200`, `400`, `409` |
+
+```json
+{
+  "inicio": "2026-11-01",
+  "fim": "2026-11-30",
+  "total": 12,
+  "porTipo": { "ROTINA": 9, "ESPECIALIZADA": 3 }
+}
+```
 
 ### Formato dos erros
 

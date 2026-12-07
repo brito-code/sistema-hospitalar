@@ -65,7 +65,7 @@ src/
 ├── componentes/
 │   ├── comum/                 # Cabeçalho e barra lateral
 │   └── pacientes/             # Lista, formulário, detalhes e formatação
-├── paginas/                   # Painel, pacientes, profissionais, consultas e quartos
+├── paginas/                   # Painel, pacientes, profissionais, consultas, emergências, cirurgias e quartos
 ├── servicos/
 │   ├── api.js                 # Chamadas à API Spring (fetch) e adaptadores entre DTOs e telas
 │   └── rotulos.js             # Textos de exibição dos enums da API (status, tipos, especialidades)
@@ -81,6 +81,8 @@ A navegação entre as seções fica no estado da aplicação. O `App.jsx` carre
 | Profissionais | `GET/POST/PUT/DELETE /profissionais` (tipo clínico geral, especialista ou cirurgião) |
 | Consultas | `POST /consultas`; filtros de profissional e status em `GET /consultas?profissionalId=&status=`; ações `PATCH /consultas/{id}/confirmar`, `iniciar`, `concluir`, `nao-compareceu`, `cancelar` e `POST /consultas/{id}/reagendar` |
 | Quartos e internações | `GET/POST/PUT /quartos`, `GET /quartos/disponiveis` no formulário de internação, `GET/POST /internacoes`, alta em `PATCH /internacoes/{id}/alta` |
+| Emergências | `GET/POST /emergencias`, fila em `GET /emergencias/aguardando?ordem=`, `PATCH /emergencias/{id}/classificar`, `iniciar` e `concluir` |
+| Cirurgias e salas | `GET/POST /procedimentos`, `PATCH /procedimentos/{id}/iniciar`, `concluir` e `cancelar`; `GET/POST/DELETE /salas-cirurgicas` |
 | Painel | `GET /indicadores/consultas-realizadas`, `/atendimentos-por-modalidade`, `/quartos` e `/atendimentos-por-profissional` |
 
 ## Como executar
@@ -115,6 +117,10 @@ Com a API no ar, o console do H2 abre em `http://localhost:8080/h2-console` (JDB
 
 O front-end em Vite (porta 5173) já está liberado por CORS. Para outras origens, ajuste `hospital.cors.origens` no `application.properties`.
 
+### Por que H2 (banco relacional)
+
+O domínio é fortemente relacional: paciente, profissional, quarto e sala se ligam a atendimentos por chaves estrangeiras, e as regras de negócio dependem de integridade referencial (não existe internação sem quarto, nem consulta sem paciente e profissional) e de transações (a vaga do quarto e a reserva da sala precisam ser conferidas e gravadas juntas). Os atendimentos formam uma hierarquia (consulta de rotina e especializada, emergência, procedimento e internação), mapeada com herança JPA (`JOINED`), e o histórico de consultas por paciente, profissional e período se resolve com consultas e `JOIN`s. Um documento aninhado do MongoDB duplicaria paciente e profissional em cada atendimento e dificultaria essas verificações. O H2 em arquivo permite rodar o projeto sem instalar nada; como o acesso passa pelo Spring Data JPA, trocar por PostgreSQL exige só outro perfil de configuração.
+
 ### Pacientes
 
 | Método | Rota | O que faz | Respostas |
@@ -147,7 +153,7 @@ O front-end em Vite (porta 5173) já está liberado por CORS. Para outras origen
 
 O CPF é aceito com ou sem máscara, validado pelos dígitos verificadores e guardado só com os 11 dígitos. A resposta devolve o CPF e o CEP com máscara e a idade calculada a partir da data de nascimento. Como o histórico de consultas e internações é mantido, um paciente que já teve atendimento não pode ser excluído.
 
-O mesmo paciente não pode ter dois atendimentos simultâneos: consulta, procedimento e emergência não podem ser marcados no mesmo dia e horário, nem ficar em andamento ao mesmo tempo (`409` ao agendar ou iniciar). A internação não entra nessa regra, porque o paciente internado continua sendo consultado e operado.
+O mesmo paciente não pode ter dois atendimentos simultâneos: consulta, procedimento e emergência não podem ter períodos que se cruzam, nem ficar em andamento ao mesmo tempo (`409` ao agendar ou iniciar). A verificação compara períodos (início + duração), e não só o horário igual: uma consulta às 09:15 conflita com outra das 09:00 (30 min) e não conflita com a das 09:30. Duração prevista: 30 min para consulta, 60 min a partir da chegada na emergência e, no procedimento, o valor de `duracaoPrevistaMinutos` (padrão 120). A internação não entra nessa regra, porque o paciente internado continua sendo consultado e operado.
 
 ### Emergências
 
@@ -177,7 +183,7 @@ O mesmo paciente não pode ter dois atendimentos simultâneos: consulta, procedi
 
 | Método | Rota | O que faz | Respostas |
 | --- | --- | --- | --- |
-| `POST` | `/procedimentos` | Agenda um procedimento (status `AGENDADO`) | `201`, `400`, `404`, `409` (não é cirurgião ou horário ocupado) |
+| `POST` | `/procedimentos` | Agenda um procedimento (status `AGENDADO`) | `201`, `400`, `404` (paciente, profissional ou sala), `409` (não é cirurgião, período do cirurgião ou do paciente ocupado, sala reservada) |
 | `GET` | `/procedimentos` | Lista; filtros `?profissionalId=`, `?pacienteId=` e `?status=` | `200`, `400` |
 | `GET` | `/procedimentos/{id}` | Busca um procedimento | `200`, `404` |
 | `PATCH` | `/procedimentos/{id}/iniciar` | `AGENDADO` → `EM_ANDAMENTO` | `200`, `404`, `409` |
@@ -190,11 +196,38 @@ O mesmo paciente não pode ter dois atendimentos simultâneos: consulta, procedi
   "pacienteId": 1,
   "profissionalId": 2,
   "descricao": "Apendicectomia",
-  "dataHoraAgendada": "2026-11-20T09:00:00"
+  "tipoCirurgia": "Geral",
+  "salaId": 1,
+  "dataHoraAgendada": "2026-11-20T09:00:00",
+  "duracaoPrevistaMinutos": 120
 }
 ```
 
-O responsável precisa ser um profissional do tipo `CIRURGIAO`, e ele não pode ter outro procedimento nem uma consulta no mesmo dia e horário. Procedimento cancelado libera o horário.
+O responsável precisa ser um profissional do tipo `CIRURGIAO`, e ele não pode ter outro atendimento em período que se cruze com o do procedimento. `duracaoPrevistaMinutos` é opcional (padrão 120). Procedimento cancelado libera o horário e a sala.
+
+### Salas cirúrgicas
+
+A sala é uma entidade própria: um procedimento reserva uma sala pelo período `dataHoraAgendada` + duração, e outro procedimento não cancelado não pode cruzar esse período na mesma sala (`409`). Sala que já recebeu procedimento fica no histórico e não pode ser excluída.
+
+| Método | Rota | O que faz | Respostas |
+| --- | --- | --- | --- |
+| `POST` | `/salas-cirurgicas` | Cadastra a sala (`{"nome": "Sala 1"}`, nome único) | `201`, `400`, `409` |
+| `GET` | `/salas-cirurgicas` | Lista por nome | `200` |
+| `GET` | `/salas-cirurgicas/{id}` | Busca uma sala | `200`, `404` |
+| `PUT` | `/salas-cirurgicas/{id}` | Renomeia | `200`, `400`, `404`, `409` |
+| `DELETE` | `/salas-cirurgicas/{id}` | Exclui, se nunca foi usada | `204`, `404`, `409` |
+
+### Profissionais disponíveis por área
+
+`GET /profissionais?especialidade=CARDIOLOGIA` lista os especialistas da área. Com `&disponivelEm=2026-11-20T09:00:00`, mantém só quem está livre numa consulta que comece nesse instante (períodos conferidos como nas demais regras). Os dois filtros funcionam separados ou juntos.
+
+### Quartos
+
+`DELETE /quartos/{id}` exclui um quarto que nunca teve internação (`204`); com histórico de internações responde `409`, para manter o histórico. O tipo do quarto (`ENFERMARIA`, `APARTAMENTO` ou `UTI`) é uma decisão do grupo, já que o enunciado cita tipos sem defini-los; nenhuma regra de negócio depende dele.
+
+### Decisões sobre o CRUD
+
+Consultas, internações, emergências e procedimentos não têm `DELETE`: pela regra do histórico (nada se apaga), o equivalente é a ação de negócio (`cancelar`, `nao-compareceu`, `alta`). Alterar uma consulta marcada é feito por `reagendar`, que mantém a original no histórico como cancelada.
 
 ### Consulta genérica de atendimentos
 

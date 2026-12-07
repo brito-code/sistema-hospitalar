@@ -51,6 +51,21 @@ const SITUACOES_ATENDIMENTO = {
   CANCELADO: "Cancelado",
 };
 
+export const PRIORIDADES = { BAIXA: "Baixa", MODERADA: "Moderada", ALTA: "Alta", CRITICA: "Crítica" };
+
+export const STATUS_EMERGENCIA = {
+  AGUARDANDO_AVALIACAO: "Aguardando avaliação",
+  EM_ATENDIMENTO: "Em atendimento",
+  CONCLUIDO: "Concluído",
+};
+
+export const STATUS_PROCEDIMENTO = {
+  AGENDADO: "Agendado",
+  EM_ANDAMENTO: "Em andamento",
+  CONCLUIDO: "Concluído",
+  CANCELADO: "Cancelado",
+};
+
 export function rotulo(mapa, valor) {
   if (valor === null || valor === undefined || valor === "") return "—";
   return mapa[valor] ?? String(valor).replace(/_/g, " ").toLowerCase();

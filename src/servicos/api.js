@@ -251,8 +251,9 @@ export const pacientesApi = {
 };
 
 export const profissionaisApi = {
-  listar: (especialidade) =>
-    requisitar("/profissionais", { parametros: { especialidade } }).then(lista(profissionalDaApi)),
+  /** disponivelEm (yyyy-MM-ddTHH:mm) mantém só quem está livre numa consulta que comece nesse instante. */
+  listar: (especialidade, disponivelEm) =>
+    requisitar("/profissionais", { parametros: { especialidade, disponivelEm } }).then(lista(profissionalDaApi)),
   cadastrar: (profissional) =>
     requisitar("/profissionais", { metodo: "POST", corpo: profissionalParaApi(profissional) }).then(profissionalDaApi),
   atualizar: (id, profissional) =>
@@ -299,6 +300,34 @@ export const internacoesApi = {
       metodo: "PATCH",
       corpo: { dataEfetivaAlta: dataEfetivaAlta || null },
     }).then(internacaoDaApi),
+};
+
+export const emergenciasApi = {
+  listar: (filtros = {}) => requisitar("/emergencias", { parametros: filtros }),
+  /** Fila de espera; ordem = PRIORIDADE (mais grave primeiro) ou CHEGADA. */
+  fila: (ordem = "PRIORIDADE") => requisitar("/emergencias/aguardando", { parametros: { ordem } }),
+  registrar: (corpo) => requisitar("/emergencias", { metodo: "POST", corpo }),
+  classificar: (id, prioridade) =>
+    requisitar(`/emergencias/${id}/classificar`, { metodo: "PATCH", corpo: { prioridade } }),
+  iniciar: (id) => requisitar(`/emergencias/${id}/iniciar`, { metodo: "PATCH" }),
+  concluir: (id, observacoes) =>
+    requisitar(`/emergencias/${id}/concluir`, { metodo: "PATCH", corpo: { observacoes: observacoes || null } }),
+};
+
+export const salasApi = {
+  listar: () => requisitar("/salas-cirurgicas"),
+  criar: (nome) => requisitar("/salas-cirurgicas", { metodo: "POST", corpo: { nome } }),
+  renomear: (id, nome) => requisitar(`/salas-cirurgicas/${id}`, { metodo: "PUT", corpo: { nome } }),
+  remover: (id) => requisitar(`/salas-cirurgicas/${id}`, { metodo: "DELETE" }),
+};
+
+export const procedimentosApi = {
+  listar: (filtros = {}) => requisitar("/procedimentos", { parametros: filtros }),
+  agendar: (corpo) => requisitar("/procedimentos", { metodo: "POST", corpo }),
+  iniciar: (id) => requisitar(`/procedimentos/${id}/iniciar`, { metodo: "PATCH" }),
+  concluir: (id, observacoes) =>
+    requisitar(`/procedimentos/${id}/concluir`, { metodo: "PATCH", corpo: { observacoes: observacoes || null } }),
+  cancelar: (id) => requisitar(`/procedimentos/${id}/cancelar`, { metodo: "PATCH" }),
 };
 
 export const indicadoresApi = {

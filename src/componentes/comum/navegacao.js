@@ -24,6 +24,18 @@ export const ITENS_NAVEGACAO = [
     resumo: "Agendamento e controle de horários",
   },
   {
+    id: "emergencias",
+    rotulo: "Emergências",
+    titulo: "Emergências",
+    resumo: "Triagem e fila do pronto-socorro por prioridade",
+  },
+  {
+    id: "cirurgias",
+    rotulo: "Cirurgias",
+    titulo: "Cirurgias e salas",
+    resumo: "Procedimentos cirúrgicos e reserva de salas",
+  },
+  {
     id: "quartos",
     rotulo: "Quartos",
     titulo: "Quartos e internações",

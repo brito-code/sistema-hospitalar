@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import BarraLateral from "./componentes/comum/BarraLateral";
 import Cabecalho from "./componentes/comum/Cabecalho";
 import { ITENS_NAVEGACAO } from "./componentes/comum/navegacao";
+import PaginaCirurgias from "./paginas/PaginaCirurgias";
 import PaginaConsultas from "./paginas/PaginaConsultas";
+import PaginaEmergencias from "./paginas/PaginaEmergencias";
 import PaginaPacientes from "./paginas/PaginaPacientes";
 import PaginaPainel from "./paginas/PaginaPainel";
 import PaginaProfissionais from "./paginas/PaginaProfissionais";
@@ -14,6 +16,8 @@ const PAGINAS = {
   pacientes: PaginaPacientes,
   profissionais: PaginaProfissionais,
   consultas: PaginaConsultas,
+  emergencias: PaginaEmergencias,
+  cirurgias: PaginaCirurgias,
   quartos: PaginaQuartos,
 };
 

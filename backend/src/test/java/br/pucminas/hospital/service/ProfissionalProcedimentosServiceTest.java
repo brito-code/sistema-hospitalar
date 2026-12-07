@@ -1,5 +1,6 @@
 package br.pucminas.hospital.service;
 
+import br.pucminas.hospital.model.SalaCirurgica;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -39,7 +40,7 @@ class ProfissionalProcedimentosServiceTest {
         Paciente paciente = new Paciente("Ana");
         ReflectionTestUtils.setField(paciente, "id", 1L);
         LocalDateTime quando = LocalDateTime.of(2026, 6, 1, 9, 0);
-        new ProcedimentoCirurgico(paciente, cirurgiao, "Apendicectomia", "Aberta", "Sala 1", null, quando);
+        new ProcedimentoCirurgico(paciente, cirurgiao, "Apendicectomia", "Aberta", new SalaCirurgica("Sala 1"), null, quando, null);
         when(profissionais.findById(2L)).thenReturn(Optional.of(cirurgiao));
 
         List<ProcedimentoDoCirurgiaoResponse> lista = service.listarProcedimentos(2L);

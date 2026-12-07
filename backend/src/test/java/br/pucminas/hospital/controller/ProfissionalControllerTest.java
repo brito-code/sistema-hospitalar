@@ -1,5 +1,7 @@
 package br.pucminas.hospital.controller;
 
+import br.pucminas.hospital.repository.SalaCirurgicaRepository;
+import br.pucminas.hospital.model.SalaCirurgica;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
@@ -41,6 +43,7 @@ class ProfissionalControllerTest {
     @Autowired ProfissionalSaudeRepository profissionalRepo;
     @Autowired ConsultaRepository consultaRepo;
     @Autowired ProcedimentoCirurgicoRepository procedimentoRepo;
+    @Autowired SalaCirurgicaRepository salaRepo;
 
     long pacienteId;
 
@@ -207,17 +210,22 @@ class ProfissionalControllerTest {
         mvc.perform(delete("/profissionais/" + ocupado)).andExpect(status().isConflict());
     }
 
+    private SalaCirurgica sala(String nome) {
+        return salaRepo.findAll().stream().filter(s -> s.getNome().equals(nome)).findFirst()
+                .orElseGet(() -> salaRepo.save(new SalaCirurgica(nome)));
+    }
+
     @Test
     void listaProcedimentosDoCirurgiao() throws Exception {
         Cirurgiao cirurgiao = profissionalRepo.save(new Cirurgiao("Dr. Lista", novoCrm(), "Geral"));
         Cirurgiao outro = profissionalRepo.save(new Cirurgiao("Dr. Outro", novoCrm(), "Geral"));
         Paciente paciente = pacienteRepo.findById(pacienteId).orElseThrow();
         ProcedimentoCirurgico tarde = procedimentoRepo.save(new ProcedimentoCirurgico(paciente, cirurgiao,
-                "Colecistectomia", "Videolaparoscopia", "Sala 1", null, java.time.LocalDateTime.of(2035, 3, 2, 14, 0)));
+                "Colecistectomia", "Videolaparoscopia", sala("Sala 1"), null, java.time.LocalDateTime.of(2035, 3, 2, 14, 0), null));
         ProcedimentoCirurgico cedo = procedimentoRepo.save(new ProcedimentoCirurgico(paciente, cirurgiao,
-                "Apendicectomia", "Aberta", "Sala 2", "Jejum", java.time.LocalDateTime.of(2035, 3, 2, 8, 0)));
+                "Apendicectomia", "Aberta", sala("Sala 2"), "Jejum", java.time.LocalDateTime.of(2035, 3, 2, 8, 0), null));
         ProcedimentoCirurgico deOutro = procedimentoRepo.save(new ProcedimentoCirurgico(paciente, outro,
-                "Hernioplastia", "Aberta", "Sala 3", null, java.time.LocalDateTime.of(2035, 3, 2, 8, 0)));
+                "Hernioplastia", "Aberta", sala("Sala 3"), null, java.time.LocalDateTime.of(2035, 3, 2, 8, 0), null));
         try {
             mvc.perform(get("/profissionais/" + cirurgiao.getId() + "/procedimentos"))
                     .andExpect(status().isOk())

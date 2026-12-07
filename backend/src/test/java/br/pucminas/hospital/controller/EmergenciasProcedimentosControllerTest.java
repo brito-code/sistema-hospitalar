@@ -1,5 +1,7 @@
 package br.pucminas.hospital.controller;
 
+import br.pucminas.hospital.model.SalaCirurgica;
+import br.pucminas.hospital.repository.SalaCirurgicaRepository;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -34,14 +36,17 @@ class EmergenciasProcedimentosControllerTest {
     @Autowired ProcedimentoCirurgicoRepository procedimentoRepo;
     @Autowired PacienteRepository pacienteRepo;
     @Autowired ProfissionalSaudeRepository profissionalRepo;
+    @Autowired SalaCirurgicaRepository salaRepo;
 
     long pacienteId;
     long clinicoId;
     long cirurgiaoId;
+    long salaId;
 
     @BeforeEach
     void preparar() {
         limpar();
+        salaId = salaRepo.save(new SalaCirurgica("Sala " + SEQUENCIA.incrementAndGet())).getId();
         pacienteId = pacienteRepo.save(new Paciente("Ana")).getId();
         clinicoId = profissionalRepo.save(new ClinicoGeral("Dr. X", "CRM-MG " + SEQUENCIA.incrementAndGet())).getId();
         cirurgiaoId = profissionalRepo.save(new Cirurgiao("Dr. Bisturi", "CRM-MG " + SEQUENCIA.incrementAndGet(),
@@ -74,8 +79,8 @@ class EmergenciasProcedimentosControllerTest {
 
     private String corpoProcedimento(long profissionalId, String dataHora) {
         return """
-                {"pacienteId":%d,"profissionalId":%d,"descricao":"Apendicectomia","tipoCirurgia":"Geral","sala":"Sala 1","dataHoraAgendada":"%s"}"""
-                .formatted(pacienteId, profissionalId, dataHora);
+                {"pacienteId":%d,"profissionalId":%d,"descricao":"Apendicectomia","tipoCirurgia":"Geral","salaId":%d,"dataHoraAgendada":"%s"}"""
+                .formatted(pacienteId, profissionalId, salaId, dataHora);
     }
 
     @Test

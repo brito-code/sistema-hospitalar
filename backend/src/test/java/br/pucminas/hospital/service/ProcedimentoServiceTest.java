@@ -1,5 +1,8 @@
 package br.pucminas.hospital.service;
 
+import java.util.List;
+import br.pucminas.hospital.repository.SalaCirurgicaRepository;
+import br.pucminas.hospital.model.SalaCirurgica;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -34,10 +37,12 @@ class ProcedimentoServiceTest {
     @Mock ProfissionalSaudeRepository profissionais;
     @Mock DisponibilidadeProfissional disponibilidade;
     @Mock DisponibilidadePaciente disponibilidadePaciente;
+    @Mock SalaCirurgicaRepository salas;
     @InjectMocks ProcedimentoService service;
 
     final LocalDateTime quando = LocalDateTime.of(2026, 6, 1, 9, 0);
     Cirurgiao cirurgiao;
+    final SalaCirurgica sala = new SalaCirurgica("Sala 1");
 
     @BeforeEach
     void preparar() {
@@ -47,11 +52,13 @@ class ProcedimentoServiceTest {
         ReflectionTestUtils.setField(cirurgiao, "id", 2L);
         lenient().when(pacientes.findById(1L)).thenReturn(Optional.of(paciente));
         lenient().when(profissionais.findById(2L)).thenReturn(Optional.of(cirurgiao));
+        ReflectionTestUtils.setField(sala, "id", 5L);
+        lenient().when(salas.findById(5L)).thenReturn(Optional.of(sala));
         lenient().when(procedimentos.save(any(ProcedimentoCirurgico.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
     private ProcedimentoRequest pedido() {
-        return new ProcedimentoRequest(1L, 2L, "Apendicectomia", "Geral", "Sala 1", "jejum", quando);
+        return new ProcedimentoRequest(1L, 2L, "Apendicectomia", "Geral", 5L, "jejum", quando, null);
     }
 
     @Test
@@ -60,23 +67,26 @@ class ProcedimentoServiceTest {
         assertEquals(StatusProcedimento.AGENDADO, criado.status());
         assertEquals("Geral", criado.tipoCirurgia());
         assertEquals("Sala 1", criado.sala());
+        assertEquals(ProcedimentoCirurgico.DURACAO_PADRAO_MINUTOS, criado.duracaoMinutos());
         assertEquals("jejum", criado.observacoesPreOperatorias());
         assertEquals(1, cirurgiao.getProcedimentos().size());
-        verify(disponibilidade).garantirLivre(2L, quando);
+        verify(disponibilidade).garantirLivre(2L, quando, ProcedimentoCirurgico.DURACAO_PADRAO_MINUTOS);
         verify(procedimentos).save(any(ProcedimentoCirurgico.class));
     }
 
     @Test
     void bloqueiaProfissionalOcupadoNoMesmoHorario() {
         doThrow(new RegraNegocioException("Profissional ja possui atendimento neste dia e horario"))
-                .when(disponibilidade).garantirLivre(2L, quando);
+                .when(disponibilidade).garantirLivre(2L, quando, ProcedimentoCirurgico.DURACAO_PADRAO_MINUTOS);
         assertThrows(RegraNegocioException.class, () -> service.agendar(pedido()));
         verify(procedimentos, never()).save(any());
     }
 
     @Test
     void bloqueiaSalaReservadaNoMesmoPeriodo() {
-        when(procedimentos.salaOcupada("Sala 1", quando)).thenReturn(true);
+        ProcedimentoCirurgico existente = new ProcedimentoCirurgico(new Paciente("Bia"), cirurgiao, "Colecistectomia",
+                "Geral", sala, null, quando.minusMinutes(30), null);
+        when(procedimentos.findBySalaId(5L)).thenReturn(List.of(existente));
         assertThrows(RegraNegocioException.class, () -> service.agendar(pedido()));
         verify(procedimentos, never()).save(any());
     }

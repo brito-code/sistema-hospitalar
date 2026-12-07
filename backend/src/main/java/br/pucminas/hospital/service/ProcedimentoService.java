@@ -14,10 +14,12 @@ import br.pucminas.hospital.exception.RecursoNaoEncontradoException;
 import br.pucminas.hospital.model.Paciente;
 import br.pucminas.hospital.model.ProcedimentoCirurgico;
 import br.pucminas.hospital.model.ProfissionalSaude;
+import br.pucminas.hospital.model.SalaCirurgica;
 import br.pucminas.hospital.model.enums.StatusProcedimento;
 import br.pucminas.hospital.repository.PacienteRepository;
 import br.pucminas.hospital.repository.ProcedimentoCirurgicoRepository;
 import br.pucminas.hospital.repository.ProfissionalSaudeRepository;
+import br.pucminas.hospital.repository.SalaCirurgicaRepository;
 
 @Service
 @Transactional
@@ -28,15 +30,18 @@ public class ProcedimentoService {
     private final ProfissionalSaudeRepository profissionais;
     private final DisponibilidadeProfissional disponibilidade;
     private final DisponibilidadePaciente disponibilidadePaciente;
+    private final SalaCirurgicaRepository salas;
 
     public ProcedimentoService(ProcedimentoCirurgicoRepository procedimentos, PacienteRepository pacientes,
             ProfissionalSaudeRepository profissionais, DisponibilidadeProfissional disponibilidade,
-            DisponibilidadePaciente disponibilidadePaciente) {
+            DisponibilidadePaciente disponibilidadePaciente,
+            SalaCirurgicaRepository salas) {
         this.procedimentos = procedimentos;
         this.pacientes = pacientes;
         this.profissionais = profissionais;
         this.disponibilidade = disponibilidade;
         this.disponibilidadePaciente = disponibilidadePaciente;
+        this.salas = salas;
     }
 
     public ProcedimentoResponse agendar(ProcedimentoRequest req) {
@@ -45,11 +50,18 @@ public class ProcedimentoService {
         ProfissionalSaude profissional = profissionais.findById(req.profissionalId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Profissional", req.profissionalId()));
 
+        SalaCirurgica sala = salas.findById(req.salaId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Sala cirurgica", req.salaId()));
+
         ProcedimentoCirurgico procedimento = new ProcedimentoCirurgico(paciente, profissional, req.descricao(),
-                req.tipoCirurgia(), req.sala(), req.observacoesPreOperatorias(), req.dataHoraAgendada());
-        disponibilidade.garantirLivre(req.profissionalId(), req.dataHoraAgendada());
-        disponibilidadePaciente.garantirLivre(req.pacienteId(), req.dataHoraAgendada());
-        if (procedimentos.salaOcupada(procedimento.getSala(), req.dataHoraAgendada())) {
+                req.tipoCirurgia(), sala, req.observacoesPreOperatorias(), req.dataHoraAgendada(),
+                req.duracaoPrevistaMinutos());
+        int duracao = procedimento.getDuracaoMinutos();
+        disponibilidade.garantirLivre(req.profissionalId(), req.dataHoraAgendada(), duracao);
+        disponibilidadePaciente.garantirLivre(req.pacienteId(), req.dataHoraAgendada(), duracao);
+        LocalDateTime fim = req.dataHoraAgendada().plusMinutes(duracao);
+        if (procedimentos.findBySalaId(sala.getId()).stream()
+                .anyMatch(outro -> outro.sobrepoe(req.dataHoraAgendada(), fim))) {
             throw new AtendimentoIndisponivelException("Sala cirurgica ja reservada neste periodo");
         }
         return ProcedimentoResponse.de(procedimentos.save(procedimento));

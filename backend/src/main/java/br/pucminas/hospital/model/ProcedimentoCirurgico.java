@@ -10,6 +10,9 @@ import br.pucminas.hospital.model.enums.TipoProfissional;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 
 /**
  * Cirurgia agendada para um paciente. Fluxo: AGENDADO -> EM_ANDAMENTO -> CONCLUIDO, ou AGENDADO -> CANCELADO.
@@ -18,9 +21,15 @@ import jakarta.persistence.Enumerated;
 @Entity
 public class ProcedimentoCirurgico extends Atendimento {
 
+    public static final int DURACAO_PADRAO_MINUTOS = 120;
+
     private String descricao;
     private String tipoCirurgia;
-    private String sala;
+    // Coluna aceita nulo so para nao quebrar bancos antigos, onde a sala era um texto; o construtor exige a sala.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sala_id")
+    private SalaCirurgica sala;
+    private Integer duracaoPrevistaMinutos;
     private String observacoesPreOperatorias;
     private String observacoesPosOperatorias;
 
@@ -35,7 +44,8 @@ public class ProcedimentoCirurgico extends Atendimento {
     }
 
     public ProcedimentoCirurgico(Paciente paciente, ProfissionalSaude responsavel, String descricao,
-            String tipoCirurgia, String sala, String observacoesPreOperatorias, LocalDateTime dataHoraAgendada) {
+            String tipoCirurgia, SalaCirurgica sala, String observacoesPreOperatorias, LocalDateTime dataHoraAgendada,
+            Integer duracaoPrevistaMinutos) {
         super(paciente, responsavel);
         if (descricao == null || descricao.isBlank()) {
             throw new RegraNegocioException("Descricao do procedimento e obrigatoria");
@@ -43,7 +53,7 @@ public class ProcedimentoCirurgico extends Atendimento {
         if (tipoCirurgia == null || tipoCirurgia.isBlank()) {
             throw new RegraNegocioException("Tipo de cirurgia e obrigatorio");
         }
-        if (sala == null || sala.isBlank()) {
+        if (sala == null) {
             throw new RegraNegocioException("Sala cirurgica e obrigatoria");
         }
         if (dataHoraAgendada == null) {
@@ -51,7 +61,11 @@ public class ProcedimentoCirurgico extends Atendimento {
         }
         this.descricao = descricao.trim();
         this.tipoCirurgia = tipoCirurgia.trim();
-        this.sala = sala.trim();
+        if (duracaoPrevistaMinutos != null && duracaoPrevistaMinutos <= 0) {
+            throw new RegraNegocioException("Duracao prevista deve ser maior que zero");
+        }
+        this.sala = sala;
+        this.duracaoPrevistaMinutos = duracaoPrevistaMinutos;
         this.observacoesPreOperatorias = observacoesPreOperatorias == null ? null : observacoesPreOperatorias.trim();
         this.dataHoraAgendada = dataHoraAgendada;
         this.status = StatusProcedimento.AGENDADO;
@@ -110,6 +124,16 @@ public class ProcedimentoCirurgico extends Atendimento {
     }
 
     @Override
+    public boolean ocupaAgenda() {
+        return status != StatusProcedimento.CANCELADO;
+    }
+
+    @Override
+    public int getDuracaoMinutos() {
+        return duracaoPrevistaMinutos != null ? duracaoPrevistaMinutos : DURACAO_PADRAO_MINUTOS;
+    }
+
+    @Override
     public LocalDateTime getDataReferencia() {
         return dataHoraAgendada;
     }
@@ -126,7 +150,8 @@ public class ProcedimentoCirurgico extends Atendimento {
 
     public String getDescricao() { return descricao; }
     public String getTipoCirurgia() { return tipoCirurgia; }
-    public String getSala() { return sala; }
+    public SalaCirurgica getSala() { return sala; }
+    public Integer getDuracaoPrevistaMinutos() { return duracaoPrevistaMinutos; }
     public String getObservacoesPreOperatorias() { return observacoesPreOperatorias; }
     public String getObservacoesPosOperatorias() { return observacoesPosOperatorias; }
     public LocalDateTime getDataHoraAgendada() { return dataHoraAgendada; }

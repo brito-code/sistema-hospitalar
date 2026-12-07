@@ -17,6 +17,9 @@ import jakarta.persistence.Enumerated;
 @Entity
 public abstract class Consulta extends Atendimento {
 
+    /** shortcut: duracao fixa para todas as consultas, evoluir para campo proprio se o hospital variar a duracao. */
+    public static final int DURACAO_PADRAO_MINUTOS = 30;
+
     private LocalDate data;
 
     private LocalTime horario;
@@ -90,6 +93,16 @@ public abstract class Consulta extends Atendimento {
             return null;
         }
         return LocalDateTime.of(data, horario);
+    }
+
+    @Override
+    public boolean ocupaAgenda() {
+        return status != StatusConsulta.CANCELADA;
+    }
+
+    @Override
+    public int getDuracaoMinutos() {
+        return DURACAO_PADRAO_MINUTOS;
     }
 
     @Override

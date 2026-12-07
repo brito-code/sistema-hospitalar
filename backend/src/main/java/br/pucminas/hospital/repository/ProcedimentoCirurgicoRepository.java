@@ -12,29 +12,11 @@ import br.pucminas.hospital.model.enums.StatusProcedimento;
 
 public interface ProcedimentoCirurgicoRepository extends JpaRepository<ProcedimentoCirurgico, Long> {
 
-    /** Horario ocupado por procedimento que nao foi cancelado. */
-    @Query("""
-            select case when count(p) > 0 then true else false end
-            from ProcedimentoCirurgico p
-            where p.profissionalResponsavel.id = :profissionalId
-              and p.dataHoraAgendada = :dataHora
-              and p.status <> br.pucminas.hospital.model.enums.StatusProcedimento.CANCELADO
-            """)
-    boolean existeConflito(@Param("profissionalId") Long profissionalId, @Param("dataHora") LocalDateTime dataHora);
+    List<ProcedimentoCirurgico> findBySalaId(Long salaId);
 
-    /**
-     * Sala reservada no periodo: outro procedimento nao cancelado no mesmo horario,
-     * ou ainda em curso quando a hora pedida cai entre o inicio e o fim.
-     */
-    @Query("""
-            select case when count(p) > 0 then true else false end
-            from ProcedimentoCirurgico p
-            where lower(p.sala) = lower(:sala)
-              and p.status <> br.pucminas.hospital.model.enums.StatusProcedimento.CANCELADO
-              and (p.dataHoraAgendada = :inicio
-                or (p.dataHoraFim is not null and p.dataHoraAgendada < :inicio and p.dataHoraFim > :inicio))
-            """)
-    boolean salaOcupada(@Param("sala") String sala, @Param("inicio") LocalDateTime inicio);
+    boolean existsBySalaId(Long salaId);
+
+
 
     @Query("""
             select p from ProcedimentoCirurgico p
@@ -46,15 +28,6 @@ public interface ProcedimentoCirurgicoRepository extends JpaRepository<Procedime
     List<ProcedimentoCirurgico> filtrar(@Param("profissionalId") Long profissionalId,
             @Param("pacienteId") Long pacienteId, @Param("status") StatusProcedimento status);
 
-    @Query("""
-            select case when count(p) > 0 then true else false end
-            from ProcedimentoCirurgico p
-            where p.paciente.id = :pacienteId
-              and p.dataHoraAgendada = :dataHora
-              and p.status <> br.pucminas.hospital.model.enums.StatusProcedimento.CANCELADO
-            """)
-    boolean existeConflitoDoPaciente(@Param("pacienteId") Long pacienteId,
-            @Param("dataHora") LocalDateTime dataHora);
 
     @Query("""
             select case when count(a) > 0 then true else false end

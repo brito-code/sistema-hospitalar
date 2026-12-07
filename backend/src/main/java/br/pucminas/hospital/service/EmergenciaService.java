@@ -53,8 +53,8 @@ public class EmergenciaService {
 
         AtendimentoEmergencia emergencia = new AtendimentoEmergencia(paciente, profissional, req.prioridade(),
                 req.queixaPrincipal(), chegada);
-        disponibilidade.garantirLivre(req.profissionalId(), chegada);
-        disponibilidadePaciente.garantirLivre(req.pacienteId(), chegada);
+        disponibilidade.garantirLivre(req.profissionalId(), chegada, AtendimentoEmergencia.DURACAO_PADRAO_MINUTOS);
+        disponibilidadePaciente.garantirLivre(req.pacienteId(), chegada, AtendimentoEmergencia.DURACAO_PADRAO_MINUTOS);
         return EmergenciaResponse.de(emergencias.save(emergencia));
     }
 

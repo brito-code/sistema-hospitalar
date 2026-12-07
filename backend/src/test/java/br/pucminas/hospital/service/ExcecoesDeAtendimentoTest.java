@@ -1,5 +1,7 @@
 package br.pucminas.hospital.service;
 
+import br.pucminas.hospital.repository.SalaCirurgicaRepository;
+import br.pucminas.hospital.model.SalaCirurgica;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.LocalDate;
@@ -45,6 +47,7 @@ class ExcecoesDeAtendimentoTest {
     @Autowired PacienteRepository pacientes;
     @Autowired ProfissionalSaudeRepository profissionais;
     @Autowired QuartoRepository quartos;
+    @Autowired SalaCirurgicaRepository salas;
 
     final LocalDate dia = LocalDate.of(2043, 1, 10);
     final LocalTime hora = LocalTime.of(9, 0);
@@ -79,7 +82,9 @@ class ExcecoesDeAtendimentoTest {
     }
 
     private ProcedimentoRequest procedimento(Long paciente, Long profissional, String sala, LocalDateTime quando) {
-        return new ProcedimentoRequest(paciente, profissional, "Apendicectomia", "Geral", sala, null, quando);
+        Long salaId = salas.findAll().stream().filter(s -> s.getNome().equals(sala)).findFirst()
+                .orElseGet(() -> salas.save(new SalaCirurgica(sala))).getId();
+        return new ProcedimentoRequest(paciente, profissional, "Apendicectomia", "Geral", salaId, null, quando, null);
     }
 
     @Test

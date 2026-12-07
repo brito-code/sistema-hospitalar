@@ -56,8 +56,10 @@ public class ConsultaService {
 
         Consulta consulta = criar(req, paciente, profissional);
         consulta.validarCompatibilidade();
-        disponibilidade.garantirLivre(req.profissionalId(), LocalDateTime.of(req.data(), req.horario()));
-        disponibilidadePaciente.garantirLivre(req.pacienteId(), LocalDateTime.of(req.data(), req.horario()));
+        disponibilidade.garantirLivre(req.profissionalId(), LocalDateTime.of(req.data(), req.horario()),
+                Consulta.DURACAO_PADRAO_MINUTOS);
+        disponibilidadePaciente.garantirLivre(req.pacienteId(), LocalDateTime.of(req.data(), req.horario()),
+                Consulta.DURACAO_PADRAO_MINUTOS);
         return ConsultaResponse.de(consultas.save(consulta));
     }
 
@@ -125,9 +127,9 @@ public class ConsultaService {
         original.transitarPara(StatusConsulta.CANCELADA);
         consultas.saveAndFlush(original);
         disponibilidade.garantirLivre(original.getProfissionalResponsavel().getId(),
-                LocalDateTime.of(req.novaData(), req.novoHorario()));
+                LocalDateTime.of(req.novaData(), req.novoHorario()), Consulta.DURACAO_PADRAO_MINUTOS);
         disponibilidadePaciente.garantirLivre(original.getPaciente().getId(),
-                LocalDateTime.of(req.novaData(), req.novoHorario()));
+                LocalDateTime.of(req.novaData(), req.novoHorario()), Consulta.DURACAO_PADRAO_MINUTOS);
         Consulta nova = original.reagendar(req.novaData(), req.novoHorario());
         return ConsultaResponse.de(consultas.save(nova));
     }

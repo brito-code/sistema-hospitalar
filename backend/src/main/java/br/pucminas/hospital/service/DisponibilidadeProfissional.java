@@ -5,37 +5,32 @@ import java.time.LocalDateTime;
 import org.springframework.stereotype.Service;
 
 import br.pucminas.hospital.exception.AtendimentoIndisponivelException;
-import br.pucminas.hospital.repository.AtendimentoEmergenciaRepository;
-import br.pucminas.hospital.repository.ConsultaRepository;
-import br.pucminas.hospital.repository.ProcedimentoCirurgicoRepository;
+import br.pucminas.hospital.repository.AtendimentoRepository;
 
 /**
  * Uma unica verificacao de horario do profissional, valendo para consulta,
- * procedimento cirurgico e emergencia.
+ * procedimento cirurgico e emergencia. Compara periodos: dois atendimentos conflitam
+ * quando o inicio de um cai antes do fim do outro, nao so quando comecam na mesma hora.
  */
 @Service
 public class DisponibilidadeProfissional {
 
-    private final ConsultaRepository consultas;
-    private final ProcedimentoCirurgicoRepository procedimentos;
-    private final AtendimentoEmergenciaRepository emergencias;
+    private final AtendimentoRepository atendimentos;
 
-    public DisponibilidadeProfissional(ConsultaRepository consultas, ProcedimentoCirurgicoRepository procedimentos,
-            AtendimentoEmergenciaRepository emergencias) {
-        this.consultas = consultas;
-        this.procedimentos = procedimentos;
-        this.emergencias = emergencias;
+    public DisponibilidadeProfissional(AtendimentoRepository atendimentos) {
+        this.atendimentos = atendimentos;
     }
 
-    public void garantirLivre(Long profissionalId, LocalDateTime instante) {
-        if (ocupado(profissionalId, instante)) {
-            throw new AtendimentoIndisponivelException("Profissional ja possui atendimento neste dia e horario");
+    public void garantirLivre(Long profissionalId, LocalDateTime inicio, int duracaoMinutos) {
+        if (ocupado(profissionalId, inicio, duracaoMinutos)) {
+            throw new AtendimentoIndisponivelException("Profissional ja possui atendimento neste periodo");
         }
     }
 
-    public boolean ocupado(Long profissionalId, LocalDateTime instante) {
-        return consultas.existeConflito(profissionalId, instante.toLocalDate(), instante.toLocalTime())
-                || procedimentos.existeConflito(profissionalId, instante)
-                || emergencias.existeConflito(profissionalId, instante);
+    // shortcut: carrega o historico do profissional e filtra em memoria; trocar por consulta por faixa de datas se crescer.
+    public boolean ocupado(Long profissionalId, LocalDateTime inicio, int duracaoMinutos) {
+        LocalDateTime fim = inicio.plusMinutes(duracaoMinutos);
+        return atendimentos.findByProfissionalResponsavelId(profissionalId).stream()
+                .anyMatch(a -> a.sobrepoe(inicio, fim));
     }
 }

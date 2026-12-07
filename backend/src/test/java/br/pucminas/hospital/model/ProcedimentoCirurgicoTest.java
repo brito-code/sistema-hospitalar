@@ -18,7 +18,7 @@ class ProcedimentoCirurgicoTest {
     private final LocalDateTime horario = LocalDateTime.of(2026, 6, 1, 9, 0);
 
     private ProcedimentoCirurgico novo() {
-        return new ProcedimentoCirurgico(paciente, cirurgiao, "Apendicectomia", "Geral", "Sala 1", null, horario);
+        return new ProcedimentoCirurgico(paciente, cirurgiao, "Apendicectomia", "Geral", new SalaCirurgica("Sala 1"), null, horario, null);
     }
 
     @Test
@@ -27,14 +27,14 @@ class ProcedimentoCirurgicoTest {
         assertEquals(StatusProcedimento.AGENDADO, p.getStatus());
         assertEquals(horario, p.getDataReferencia());
         assertEquals("Geral", p.getTipoCirurgia());
-        assertEquals("Sala 1", p.getSala());
+        assertEquals("Sala 1", p.getSala().getNome());
         assertEquals(List.of(p), cirurgiao.getProcedimentos());
     }
 
     @Test
     void responsavelPrecisaSerCirurgiao() {
         assertThrows(RegraNegocioException.class,
-                () -> new ProcedimentoCirurgico(paciente, clinico, "Apendicectomia", "Geral", "Sala 1", null, horario));
+                () -> new ProcedimentoCirurgico(paciente, clinico, "Apendicectomia", "Geral", new SalaCirurgica("Sala 1"), null, horario, null));
     }
 
     @Test

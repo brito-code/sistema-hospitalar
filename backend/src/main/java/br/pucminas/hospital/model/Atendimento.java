@@ -62,6 +62,23 @@ public abstract class Atendimento {
     /** Situacao atual no ciclo de vida da modalidade (ex.: AGENDADA, EM_ATENDIMENTO, ATIVA). */
     public abstract String getSituacao();
 
+    /** Verdadeiro enquanto o atendimento ainda reserva o horario do profissional e do paciente. */
+    public boolean ocupaAgenda() {
+        return false;
+    }
+
+    /** Duracao prevista, usada para detectar sobreposicao de periodos. */
+    public int getDuracaoMinutos() {
+        return 0;
+    }
+
+    /** Sobreposicao de periodos: [inicio, fim) cruza o periodo deste atendimento. */
+    public boolean sobrepoe(LocalDateTime inicio, LocalDateTime fim) {
+        LocalDateTime meu = getDataReferencia();
+        return ocupaAgenda() && meu != null
+                && meu.isBefore(fim) && inicio.isBefore(meu.plusMinutes(getDuracaoMinutos()));
+    }
+
     /** Observacoes registradas no agendamento, sem passar pela realizacao do atendimento. */
     protected void definirObservacoes(String observacoes) {
         this.observacoes = observacoes;

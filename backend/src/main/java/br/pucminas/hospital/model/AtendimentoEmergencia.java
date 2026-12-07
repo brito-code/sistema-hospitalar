@@ -25,6 +25,9 @@ public class AtendimentoEmergencia extends Atendimento {
             .reversed()
             .thenComparing(AtendimentoEmergencia::getDataHoraChegada);
 
+    /** shortcut: janela fixa a partir da chegada, ja que a duracao real so e conhecida na conclusao. */
+    public static final int DURACAO_PADRAO_MINUTOS = 60;
+
     @Enumerated(EnumType.STRING)
     private Prioridade prioridade;
 
@@ -104,6 +107,16 @@ public class AtendimentoEmergencia extends Atendimento {
 
     public boolean isAguardando() {
         return status == StatusEmergencia.AGUARDANDO_AVALIACAO;
+    }
+
+    @Override
+    public boolean ocupaAgenda() {
+        return status != StatusEmergencia.CONCLUIDO;
+    }
+
+    @Override
+    public int getDuracaoMinutos() {
+        return DURACAO_PADRAO_MINUTOS;
     }
 
     @Override

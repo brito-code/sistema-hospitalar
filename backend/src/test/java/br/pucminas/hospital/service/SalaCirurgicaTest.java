@@ -1,5 +1,7 @@
 package br.pucminas.hospital.service;
 
+import br.pucminas.hospital.repository.SalaCirurgicaRepository;
+import br.pucminas.hospital.model.SalaCirurgica;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.LocalDateTime;
@@ -24,11 +26,13 @@ class SalaCirurgicaTest {
     @Autowired ProcedimentoService service;
     @Autowired ProcedimentoCirurgicoRepository procedimentos;
     @Autowired PacienteRepository pacientes;
+    @Autowired SalaCirurgicaRepository salas;
     @Autowired ProfissionalSaudeRepository profissionais;
 
     @Test
     void salaOcupadaNoPeriodoEProcedimentoVoltaLigadoAoCirurgiao() {
         Paciente paciente = pacientes.save(new Paciente("Helena"));
+        Paciente outraPaciente = pacientes.save(new Paciente("Marta"));
         Cirurgiao cirurgiao = (Cirurgiao) profissionais.save(new Cirurgiao("Dr. Sala", "CRM-SALA-V1", "Geral"));
         Cirurgiao outro = (Cirurgiao) profissionais.save(new Cirurgiao("Dr. Outro", "CRM-SALA-V2", "Geral"));
 
@@ -37,13 +41,13 @@ class SalaCirurgicaTest {
         LocalDateTime fim = LocalDateTime.of(2026, 11, 2, 12, 0);
 
         ProcedimentoCirurgico feito = new ProcedimentoCirurgico(paciente, cirurgiao, "Colecistectomia", "Geral",
-                "Sala Aurora", "jejum de 8h", inicio);
+                salas.save(new SalaCirurgica("Sala Aurora")), "jejum de 8h", inicio, 240);
         feito.iniciar(inicio);
         feito.concluir("sem intercorrencias", fim);
         procedimentos.saveAndFlush(feito);
 
         RegraNegocioException conflito = assertThrows(RegraNegocioException.class,
-                () -> service.agendar(pedido(paciente.getId(), outro.getId(), "sala aurora", meio)));
+                () -> service.agendar(pedido(outraPaciente.getId(), outro.getId(), "Sala Aurora", meio)));
         assertTrue(conflito.getMessage().contains("Sala cirurgica"));
 
         ProcedimentoResponse depois = service.agendar(pedido(paciente.getId(), outro.getId(), "Sala Aurora", fim));
@@ -63,6 +67,7 @@ class SalaCirurgicaTest {
     }
 
     private ProcedimentoRequest pedido(Long pacienteId, Long profissionalId, String sala, LocalDateTime quando) {
-        return new ProcedimentoRequest(pacienteId, profissionalId, "Apendicectomia", "Geral", sala, null, quando);
+        Long salaId = salas.findAll().stream().filter(s -> s.getNome().equals(sala)).findFirst().orElseThrow().getId();
+        return new ProcedimentoRequest(pacienteId, profissionalId, "Apendicectomia", "Geral", salaId, null, quando, null);
     }
 }

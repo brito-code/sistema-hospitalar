@@ -66,7 +66,7 @@ class ConsultaServiceTest {
     @Test
     void doisAtendimentosNoMesmoHorarioSaoBloqueados() {
         doThrow(new RegraNegocioException("Profissional ja possui atendimento neste dia e horario"))
-                .when(disponibilidade).garantirLivre(2L, LocalDateTime.of(data, horario));
+                .when(disponibilidade).garantirLivre(2L, LocalDateTime.of(data, horario), 30);
 
         assertThrows(RegraNegocioException.class, () -> service.agendar(rotina()));
         verify(consultas, never()).save(any());
@@ -78,7 +78,7 @@ class ConsultaServiceTest {
 
         assertEquals(StatusConsulta.AGENDADA, criada.status());
         assertEquals(TipoConsulta.ROTINA, criada.tipo());
-        verify(disponibilidade).garantirLivre(2L, LocalDateTime.of(data, horario));
+        verify(disponibilidade).garantirLivre(2L, LocalDateTime.of(data, horario), 30);
         verify(consultas).save(any(Consulta.class));
     }
 

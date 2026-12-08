@@ -56,6 +56,18 @@ class QuartoInternacaoTest {
     }
 
     @Test
+    void diasInternadoNuncaFicaNegativo() {
+        Internacao i = internar(new Quarto("105", 1, 1, TipoQuarto.ENFERMARIA));
+        assertEquals(0, i.calcularDiasInternado(entrada.minusDays(30)));
+        assertEquals(0, i.calcularDiasInternado(entrada));
+        assertEquals(4, i.calcularDiasInternado(entrada.plusDays(4)));
+
+        Internacao futura = new Internacao(paciente, medico, new Quarto("106", 1, 1, TipoQuarto.UTI),
+                LocalDate.now().plusDays(10), null);
+        assertEquals(0, futura.getDiasInternado());
+    }
+
+    @Test
     void altaDuplicadaEhRejeitada() {
         Internacao i = internar(new Quarto("104", 1, 1, TipoQuarto.ENFERMARIA));
         i.darAlta(entrada);

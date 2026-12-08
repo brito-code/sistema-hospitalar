@@ -88,8 +88,13 @@ public class Internacao extends Atendimento {
     }
 
     public long getDiasInternado() {
-        LocalDate fim = dataEfetivaAlta != null ? dataEfetivaAlta : LocalDate.now();
-        return ChronoUnit.DAYS.between(dataEntrada, fim);
+        return calcularDiasInternado(LocalDate.now());
+    }
+
+    /** Dias entre a entrada e a alta (ou a data de referencia, se ainda nao teve alta). Entrada futura conta 0. */
+    public long calcularDiasInternado(LocalDate referencia) {
+        LocalDate fim = dataEfetivaAlta != null ? dataEfetivaAlta : referencia;
+        return Math.max(0, ChronoUnit.DAYS.between(dataEntrada, fim));
     }
 
     public Quarto getQuarto() { return quarto; }
